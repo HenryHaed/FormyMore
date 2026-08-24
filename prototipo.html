@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Retro Pixel Art</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;family=Space+Grotesk:wght@400;500;600;700&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-secondary-container": "#fca967",
+                        "on-secondary-fixed": "#2f1400",
+                        "on-error-container": "#ffdad6",
+                        "surface-container": "#1c1e2f",
+                        "surface-dim": "#101222",
+                        "surface-container-lowest": "#0b0d1c",
+                        "primary-fixed": "#dfe0ff",
+                        "on-tertiary-container": "#ff6d8d",
+                        "inverse-primary": "#565b86",
+                        "primary-container": "#2d325a",
+                        "on-primary-fixed-variant": "#3f446d",
+                        "surface-container-highest": "#323445",
+                        "on-primary-container": "#969bc9",
+                        "secondary-container": "#763c00",
+                        "surface-bright": "#363849",
+                        "on-background": "#e1e1f7",
+                        "primary-fixed-dim": "#bfc3f4",
+                        "inverse-surface": "#e1e1f7",
+                        "surface-container-high": "#272939",
+                        "on-tertiary-fixed": "#400014",
+                        "on-surface": "#e1e1f7",
+                        "background": "#101222",
+                        "on-primary-fixed": "#13183f",
+                        "error": "#ffb4ab",
+                        "secondary-fixed-dim": "#ffb780",
+                        "on-secondary": "#4e2600",
+                        "tertiary": "#ffb2be",
+                        "outline": "#919099",
+                        "tertiary-container": "#70002a",
+                        "surface-variant": "#323445",
+                        "on-secondary-fixed-variant": "#6f3800",
+                        "tertiary-fixed-dim": "#ffb2be",
+                        "error-container": "#93000a",
+                        "on-tertiary-fixed-variant": "#900038",
+                        "surface-tint": "#bfc3f4",
+                        "inverse-on-surface": "#2d2f40",
+                        "secondary-fixed": "#ffdcc4",
+                        "on-primary": "#282d55",
+                        "tertiary-fixed": "#ffd9de",
+                        "outline-variant": "#46464e",
+                        "secondary": "#ffb780",
+                        "on-error": "#690005",
+                        "on-tertiary": "#660025",
+                        "surface-container-low": "#181a2a",
+                        "primary": "#bfc3f4",
+                        "surface": "#101222",
+                        "on-surface-variant": "#c7c5cf"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "unit-8": "32px",
+                        "margin-mobile": "16px",
+                        "unit-4": "16px",
+                        "base": "4px",
+                        "gutter": "24px",
+                        "margin-desktop": "48px",
+                        "unit-1": "4px",
+                        "unit-12": "48px",
+                        "unit-2": "8px"
+                    },
+                    "fontFamily": {
+                        "body-md": ["Be Vietnam Pro"],
+                        "body-lg": ["Be Vietnam Pro"],
+                        "label-md": ["Space Mono"],
+                        "headline-md": ["Space Grotesk"],
+                        "headline-xl": ["Space Grotesk"],
+                        "headline-lg": ["Space Grotesk"],
+                        "headline-lg-mobile": ["Space Grotesk"],
+                        "label-sm": ["Space Mono"]
+                    },
+                    "fontSize": {
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "label-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0.05em", "fontWeight": "500" }],
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "headline-xl": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "fontWeight": "700" }],
+                        "headline-lg-mobile": ["28px", { "lineHeight": "36px", "fontWeight": "700" }],
+                        "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.1em", "fontWeight": "500" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        /* Base styles to enforce rigid brutalism */
+        body {
+            background-color: theme('colors.background');
+            color: theme('colors.on-background');
+            overflow-x: hidden;
+        }
+
+        /* Scanline effect for retro feel */
+        .scanlines {
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.1) 50%,
+                rgba(0,0,0,0.1)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        /* CRT flicker subtle animation */
+        @keyframes flicker {
+            0% { opacity: 0.95; }
+            5% { opacity: 0.85; }
+            10% { opacity: 0.95; }
+            15% { opacity: 1; }
+            100% { opacity: 1; }
+        }
+        .crt-flicker {
+            animation: flicker 4s infinite;
+        }
+
+        /* Button shadow logic */
+        .btn-retro {
+            box-shadow: 4px 4px 0px 0px theme('colors.surface-container-highest');
+            transition: all 0.1s ease;
+        }
+        .btn-retro:active {
+            box-shadow: 0px 0px 0px 0px theme('colors.surface-container-highest');
+            transform: translate(4px, 4px);
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col font-body-md crt-flicker relative">
+<!-- Scanline Overlay -->
+<div class="fixed inset-0 scanlines z-50"></div>
+<!-- TopNavBar (Shared Component) -->
+<nav class="bg-surface dark:bg-surface w-full border-b-4 border-on-surface dark:border-on-surface shadow-[4px_4px_0px_0px_rgba(16,18,34,1)] relative z-40">
+<div class="flex justify-between items-center w-full px-margin-desktop py-unit-4 max-w-[1280px] mx-auto">
+<!-- Brand -->
+<a class="font-headline-md text-headline-md text-secondary dark:text-secondary uppercase tracking-tighter flex items-center gap-2" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">videogame_asset</span>
+                PIXEL_DASH
+            </a>
+<!-- Navigation Links (Desktop) -->
+<div class="hidden md:flex gap-unit-8 items-center font-headline-md text-headline-md">
+<a class="text-secondary dark:text-secondary border-b-4 border-secondary pb-1 hover:text-tertiary dark:hover:text-tertiary transition-colors" href="#">Dashboard</a>
+<a class="text-on-surface dark:text-on-surface pb-1 hover:text-tertiary dark:hover:text-tertiary transition-colors" href="#">Inventory</a>
+<a class="text-on-surface dark:text-on-surface pb-1 hover:text-tertiary dark:hover:text-tertiary transition-colors" href="#">Guild</a>
+<a class="text-on-surface dark:text-on-surface pb-1 hover:text-tertiary dark:hover:text-tertiary transition-colors" href="#">Settings</a>
+</div>
+<!-- Action -->
+<button class="bg-primary text-on-primary border-2 border-on-primary px-unit-4 py-unit-2 font-label-md text-label-md uppercase btn-retro">
+                Iniciar Sesión
+            </button>
+</div>
+</nav>
+<!-- Main Content Canvas -->
+<main class="flex-grow flex flex-col items-center justify-center p-margin-mobile md:p-margin-desktop w-full max-w-[1280px] mx-auto relative z-10">
+<!-- Hero Section focusing on the image -->
+<section class="w-full h-[60vh] md:h-[80vh] relative border-4 border-on-surface bg-surface-container overflow-hidden group">
+<!-- The Hero Image -->
+<img alt="Main Hero Image" class="absolute inset-0 w-full h-full object-cover pixelated z-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBtj3IC9PWHWYwz6aIW9lYQkIMuuzGRA7i8mfsWUQEELCK9t4_9Pih-gt9BAPjr2VmW53NGUikVRgUDAi2tx3zpi_dc5Lv4D0iilB6L-q6R_pyeCfUBs8W8_3t_kF3-Xpla6bfjsUkmJkJlJZNf_WuaMkaM9UyU8_zgXZx7w-uQgY2cggar4yWhOxsuGIlkxtTeFQAmxsuQsRtpLqtJcBu8aYgezkC13hHel_otvwTmByxGw2gh6Lr2LirXJDWIk7zI7x0"/>
+<!-- Vignette Overlay for cozy lo-fi feel -->
+<div class="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent opacity-80 z-10 pointer-events-none"></div>
+<!-- Content Overlay (Optional, keeping it clean as requested, but adding a subtle anchor) -->
+<div class="absolute bottom-0 left-0 w-full p-unit-8 z-20 flex flex-col items-start gap-unit-4">
+<div class="bg-surface-container border-2 border-on-surface p-unit-4 inline-block shadow-[4px_4px_0px_0px_rgba(16,18,34,1)]">
+<h1 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-primary uppercase">
+                        Welcome to the Zone
+                    </h1>
+<p class="font-label-md text-label-md text-on-surface-variant mt-2 max-w-md">
+                        Press start to begin your journey. A cozy place for retro aesthetics and pixel-perfect designs.
+                    </p>
+</div>
+</div>
+</section>
+</main>
+<!-- Footer (Shared Component) -->
+<footer class="bg-surface-dim dark:bg-surface-dim w-full border-t-4 border-on-surface relative z-40 mt-auto">
+<div class="w-full py-unit-8 px-margin-desktop flex flex-col items-center gap-unit-2 max-w-[1280px] mx-auto">
+<div class="flex gap-unit-4 font-label-sm text-label-sm text-outline mb-unit-4">
+<a class="hover:text-on-surface transition-colors" href="#">Manual</a>
+<span class="text-outline-variant">|</span>
+<a class="hover:text-on-surface transition-colors" href="#">Privacy</a>
+<span class="text-outline-variant">|</span>
+<a class="hover:text-on-surface transition-colors" href="#">Support</a>
+</div>
+<div class="font-headline-md text-headline-md text-primary">
+                © 199X RETRO_SYSTEMS
+            </div>
+</div>
+</footer>
+<style>
+        /* Utility class to enforce pixelated rendering on images if needed */
+        .pixelated {
+            image-rendering: pixelated;
+        }
+    </style>
+</body></html>

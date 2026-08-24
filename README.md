@@ -1,0 +1,274 @@
+# FormyMore
+
+App web con lienzo interactivo, drag-and-drop de objetos y dinámicas de pareja.
+
+## Estructura del proyecto
+
+```
+FormyMore/
+├── backend/          # Node.js + Express + TypeORM + PostgreSQL
+│   ├── .env          # Credenciales (no subir a git)
+│   ├── .env.example  # Plantilla de variables
+│   └── src/
+│       ├── entities/ # Modelos TypeORM (19 tablas)
+│       ├── data-source.ts
+│       └── index.ts
+├── frontend/         # Vue 3 + Vite + TypeScript + Tailwind
+│   ├── .env
+│   └── src/views/    # Landing, Login, Dashboard
+└── sqlesquema.md     # Diseño de base de datos (referencia)
+```
+
+---
+
+## Requisitos previos
+
+Instala lo siguiente antes de empezar:
+
+| Software | Versión recomendada | Para qué |
+|----------|---------------------|----------|
+| [Node.js](https://nodejs.org/) | 20 LTS o superior | Backend y frontend |
+| [PostgreSQL](https://www.postgresql.org/download/) | 14+ | Base de datos |
+| [pgAdmin 4](https://www.pgadmin.org/) | Última | Administrar PostgreSQL (GUI) |
+| Git (opcional) | — | Control de versiones |
+
+En Windows, el instalador de PostgreSQL suele incluir pgAdmin.
+
+Comprueba Node en una terminal:
+
+```bash
+node -v
+npm -v
+```
+
+---
+
+## 1. Crear la base de datos en pgAdmin
+
+Si **ya tienes** la base `FormyMore`, salta al paso 2.
+
+### 1.1 Abrir pgAdmin y conectar al servidor
+
+1. Abre **pgAdmin 4**.
+2. En el panel izquierdo: **Servers** → tu servidor (ej. `PostgreSQL 16`).
+3. Introduce la contraseña del usuario `postgres` si te la pide.
+
+### 1.2 Crear la base de datos
+
+1. Clic derecho en **Databases** → **Create** → **Database…**
+2. Completa:
+   - **Database**: `FormyMore` (respetar mayúsculas/minúsculas)
+   - **Owner**: `postgres` (o tu usuario)
+3. Pestaña **Definition** (opcional): Encoding `UTF8`.
+4. Pulsa **Save**.
+
+Deberías ver `FormyMore` en la lista de Databases.
+
+### 1.3 (Opcional) Verificar con Query Tool
+
+1. Clic derecho en `FormyMore` → **Query Tool**.
+2. Ejecuta:
+
+```sql
+SELECT current_database();
+```
+
+Debe devolver `FormyMore`.
+
+> Las **tablas** no hace falta crearlas a mano. TypeORM las genera al arrancar el backend (`DB_SYNC=true`).
+
+---
+
+## 2. Configurar el backend
+
+### 2.1 Abrir Terminal 1 (backend)
+
+En Cursor/VS Code: **Terminal → New Terminal**, o abre Git Bash / PowerShell / CMD.
+
+```bash
+cd e:/FormyMore/backend
+```
+
+(Ajusta la ruta si tu carpeta está en otro sitio.)
+
+### 2.2 Variables de entorno
+
+Copia la plantilla y edita con tus datos reales de PostgreSQL:
+
+```bash
+cp .env.example .env
+```
+
+En Windows (PowerShell), si `cp` no existe:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edita `backend/.env`:
+
+```env
+PORT=3001
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_USERNAME=postgres
+DB_PASSWORD=tu_password_de_postgres
+DB_DATABASE=FormyMore
+
+DB_SYNC=true
+DB_LOGGING=true
+
+NODE_ENV=development
+```
+
+| Variable | Descripción |
+|----------|-------------|
+| `DB_PASSWORD` | La misma que usas al entrar a pgAdmin / PostgreSQL |
+| `DB_DATABASE` | Debe ser exactamente `FormyMore` |
+| `DB_SYNC` | `true` en desarrollo: crea/actualiza las 19 tablas al iniciar |
+| `DB_LOGGING` | `true` muestra SQL en consola |
+
+### 2.3 Instalar dependencias e iniciar
+
+```bash
+npm install
+npm run dev
+```
+
+Si todo va bien verás algo como:
+
+```
+Database connected: FormyMore
+Tables synced (19): albumes_fotos, catalogo_objetos, citas_salidas, ...
+Server running on http://localhost:3001
+```
+
+Prueba en el navegador: [http://localhost:3001/api/health](http://localhost:3001/api/health)
+
+### 2.4 Verificar tablas en pgAdmin
+
+1. En pgAdmin: `FormyMore` → **Schemas** → **public** → **Tables**.
+2. Pulsa **Refresh** (F5) si no aparecen.
+3. Deberías ver estas 19 tablas:
+
+| Módulo | Tablas |
+|--------|--------|
+| Usuarios / habitación | `parejas`, `usuarios`, `configuracion_habitacion`, `catalogo_objetos`, `objetos_habitacion` |
+| Tokens | `transacciones_tokens`, `peticiones_secretas` |
+| Mensajes | `mensajes_chat`, `preguntas` |
+| Tareas | `tareas` |
+| Multimedia | `solicitudes_multimedia`, `albumes_fotos`, `fotos` |
+| Música | `playlists` |
+| Juegos | `juegos_dinamicas`, `historial_juegos` |
+| Citas | `citas_salidas` |
+| Notas | `notas_privadas`, `notas_compartidas` |
+
+### 2.5 Scripts útiles del backend
+
+```bash
+npm run dev          # Servidor en modo desarrollo (recarga automática)
+npm run build        # Compilar TypeScript → dist/
+npm run start        # Ejecutar build de producción
+npm run schema:sync  # Forzar sincronización de esquema TypeORM
+npm run schema:log   # Ver SQL que aplicaría el sync (sin ejecutar)
+```
+
+**Importante:** con `DB_SYNC=true` no uses sync en producción; más adelante se usarán migraciones.
+
+---
+
+## 3. Configurar el frontend
+
+### 3.1 Abrir Terminal 2 (frontend)
+
+**No cierres** la Terminal 1 del backend. Abre otra terminal:
+
+```bash
+cd e:/FormyMore/frontend
+```
+
+### 3.2 Variables de entorno
+
+```bash
+cp .env.example .env
+```
+
+Contenido típico de `frontend/.env`:
+
+```env
+VITE_API_URL=http://localhost:3001
+```
+
+### 3.3 Instalar e iniciar
+
+```bash
+npm install
+npm run dev
+```
+
+Verás algo como:
+
+```
+  VITE v6.x  ready in ... ms
+  ➜  Local:   http://localhost:5173/
+```
+
+Abre: [http://localhost:5173](http://localhost:5173)
+
+### 3.4 Rutas de la app
+
+| URL | Pantalla | Notas |
+|-----|----------|--------|
+| `/` | Landing | Imagen de fondo `bedroomvin.png` |
+| `/login` | Login | Botón **Iniciar Sesión** desde la landing |
+| `/dashboard` | Dashboard | Tras **LOGIN [START]** (sesión mock en `localStorage`) |
+
+---
+
+## 4. Cómo trabajar día a día (resumen de terminales)
+
+Necesitas **2 terminales abiertas a la vez**:
+
+```
+┌─────────────────────────────┐  ┌─────────────────────────────┐
+│  TERMINAL 1 — Backend       │  │  TERMINAL 2 — Frontend      │
+│  cd backend                 │  │  cd frontend                │
+│  npm run dev                │  │  npm run dev                │
+│  → :3001                    │  │  → :5173                    │
+└─────────────────────────────┘  └─────────────────────────────┘
+                 │                              │
+                 └────────── PostgreSQL ────────┘
+                      (servicio en marcha)
+                      DB: FormyMore
+```
+
+### Checklist rápido
+
+1. Servicio **PostgreSQL** en ejecución (Windows: Servicios, o el tray icon de Postgres).
+2. Base de datos `FormyMore` creada en pgAdmin.
+3. `backend/.env` con password y `DB_DATABASE=FormyMore`.
+4. Terminal 1: `cd backend && npm run dev`.
+5. Terminal 2: `cd frontend && npm run dev`.
+6. Navegador: `http://localhost:5173`.
+
+---
+
+## 5. Problemas frecuentes
+
+| Problema | Qué revisar |
+|----------|-------------|
+| `password authentication failed` | `DB_PASSWORD` en `backend/.env` |
+| `database "FormyMore" does not exist` | Créala en pgAdmin con ese nombre exacto |
+| `ECONNREFUSED 5432` | PostgreSQL no está corriendo |
+| Backend arranca pero no hay tablas | `DB_SYNC=true` y reinicia `npm run dev`; Refresh en pgAdmin |
+| Frontend no habla con API | Backend en `:3001`; `VITE_API_URL` correcto |
+| Puerto 3001 o 5173 ocupado | Cierra el proceso anterior o cambia `PORT` / puerto de Vite |
+
+---
+
+## 6. Stack técnico
+
+- **Backend:** Express, TypeORM, PostgreSQL (`pg`), TypeScript
+- **Frontend:** Vue 3, Vue Router, Vite, Tailwind CSS
+- **Esquema:** definido en `sqlesquema.md` e implementado en `backend/src/entities/`
