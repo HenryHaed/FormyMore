@@ -20,6 +20,7 @@ Table usuarios {
   correo varchar
   contrasena_hash varchar
   saldo_tokens int [default: 0, note: 'Saldo actual de tokens']
+  super_tokens int [default: 0, note: 'Tokens especiales obtenidos al convertir tokens acumulados']
   creado_en timestamp
 }
 

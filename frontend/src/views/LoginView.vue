@@ -7,13 +7,41 @@ const router = useRouter();
 const username = ref("");
 const password = ref("");
 const remember = ref(false);
+const isLoading = ref(false);
+const errorMessage = ref("");
+const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
-function onLogin() {
-  localStorage.setItem("fm_auth", "1");
-  if (username.value) {
-    localStorage.setItem("fm_user", username.value);
+async function onLogin() {
+  errorMessage.value = "";
+  isLoading.value = true;
+
+  try {
+    const response = await fetch(`${apiUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: username.value,
+        password: password.value,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      errorMessage.value = data.message || "No se pudo iniciar sesión.";
+      return;
+    }
+
+    localStorage.setItem("fm_token", data.token);
+    localStorage.setItem("fm_user", data.user.nombre);
+    localStorage.setItem("fm_tokens", String(data.user.saldoTokens));
+    localStorage.setItem("fm_super_tokens", String(data.user.superTokens));
+    router.push({ name: "landing" });
+  } catch {
+    errorMessage.value = "No se pudo conectar con el servidor.";
+  } finally {
+    isLoading.value = false;
   }
-  router.push({ name: "dashboard" });
 }
 </script>
 
@@ -24,7 +52,7 @@ function onLogin() {
     <div class="hidden md:block md:w-[65%] h-full border-r-4 border-on-surface">
       <img
         :src="bedroomImg"
-        alt="Retro Pixel Art Room"
+        alt="Habitación pixel art retro"
         class="w-full h-full object-cover pixelated"
       />
     </div>
@@ -40,7 +68,7 @@ function onLogin() {
             PIXEL_DASH
           </h1>
           <p class="font-body-lg text-body-lg text-on-surface-variant">
-            INITIATE CONNECTION
+            INICIAR CONEXIÓN
           </p>
         </div>
 
@@ -50,11 +78,18 @@ function onLogin() {
           ></div>
 
           <form class="space-y-unit-4 mt-unit-4" @submit.prevent="onLogin">
+            <p
+              v-if="errorMessage"
+              class="border-2 border-tertiary bg-tertiary-container px-3 py-2 font-label-sm text-label-sm uppercase text-on-tertiary-container"
+            >
+              {{ errorMessage }}
+            </p>
+
             <div class="space-y-unit-2">
               <label
                 class="font-label-md text-label-md text-secondary block uppercase"
                 for="username"
-                >PLAYER ID</label
+                >ID DE JUGADOR</label
               >
               <div class="relative">
                 <span
@@ -65,7 +100,7 @@ function onLogin() {
                   id="username"
                   v-model="username"
                   class="w-full retro-input text-on-surface pl-10 pr-4 py-2 font-label-md text-label-md"
-                  placeholder="Enter username"
+                  placeholder="Ingresa tu usuario"
                   type="text"
                   autocomplete="username"
                 />
@@ -76,7 +111,7 @@ function onLogin() {
               <label
                 class="font-label-md text-label-md text-secondary block uppercase"
                 for="password"
-                >SECRET CODE</label
+                >CÓDIGO SECRETO</label
               >
               <div class="relative">
                 <span
@@ -87,7 +122,7 @@ function onLogin() {
                   id="password"
                   v-model="password"
                   class="w-full retro-input text-on-surface pl-10 pr-4 py-2 font-label-md text-label-md"
-                  placeholder="Enter password"
+                  placeholder="Ingresa tu contraseña"
                   type="password"
                   autocomplete="current-password"
                 />
@@ -110,21 +145,22 @@ function onLogin() {
                 <label
                   class="font-label-sm text-label-sm text-on-surface cursor-pointer select-none"
                   for="remember"
-                  >REMEMBER ME</label
+                  >RECORDARME</label
                 >
               </div>
               <a
                 class="font-label-sm text-label-sm text-tertiary hover:text-primary transition-colors underline decoration-2 underline-offset-4"
                 href="#"
-                >FORGOT CODE?</a
+                >OLVIDASTE EL CÓDIGO?</a
               >
             </div>
 
             <button
               class="w-full bg-primary text-on-primary border-2 border-on-surface font-label-md text-label-md py-3 uppercase tracking-widest pixel-shadow pixel-btn-active mt-unit-4 transition-all"
               type="submit"
+              :disabled="isLoading"
             >
-              LOGIN [START]
+              {{ isLoading ? "ENTRANDO..." : "ENTRAR [START]" }}
             </button>
           </form>
         </div>
@@ -133,18 +169,18 @@ function onLogin() {
           class="text-center font-label-sm text-label-sm text-on-surface-variant space-y-2 mt-unit-8"
         >
           <p>
-            NEW PLAYER?
+            JUGADOR NUEVO?
             <a
               class="text-secondary hover:text-primary transition-colors underline decoration-2 underline-offset-4"
               href="#"
-              >REGISTER HERE</a
+              >REGÍSTRATE AQUÍ</a
             >
           </p>
           <p>
             <router-link
               to="/"
               class="text-outline hover:text-on-surface transition-colors"
-              >← BACK TO ZONE</router-link
+              >← VOLVER A LA ZONA</router-link
             >
           </p>
         </div>

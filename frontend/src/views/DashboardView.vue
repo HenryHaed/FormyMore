@@ -5,11 +5,11 @@ import bedroomImg from "../assets/bedroomvin.png";
 
 const router = useRouter();
 const playerName = computed(
-  () => localStorage.getItem("fm_user") || "PLAYER_1"
+  () => localStorage.getItem("fm_user") || "JUGADOR_1"
 );
 
 function logout() {
-  localStorage.removeItem("fm_auth");
+  localStorage.removeItem("fm_token");
   localStorage.removeItem("fm_user");
   router.push({ name: "landing" });
 }
@@ -30,7 +30,7 @@ function logout() {
         >
           <img
             :src="bedroomImg"
-            alt="User Pixel Avatar"
+            alt="Avatar pixel del usuario"
             class="w-full h-full object-cover pixelated"
           />
         </div>
@@ -40,7 +40,7 @@ function logout() {
           {{ playerName }}
         </h2>
         <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">
-          LVL 99 MAGE
+          NIVEL 99 MAGO
         </p>
       </div>
 
@@ -55,7 +55,7 @@ function logout() {
               style="font-variation-settings: 'FILL' 1"
               >home</span
             >
-            <span class="uppercase">Home</span>
+            <span class="uppercase">Inicio</span>
           </a>
         </li>
         <li>
@@ -64,7 +64,7 @@ function logout() {
             href="#"
           >
             <span class="material-symbols-outlined">swords</span>
-            <span class="uppercase">Quests</span>
+            <span class="uppercase">Misiones</span>
           </a>
         </li>
         <li>
@@ -73,7 +73,7 @@ function logout() {
             href="#"
           >
             <span class="material-symbols-outlined">shopping_cart</span>
-            <span class="uppercase">Shop</span>
+            <span class="uppercase">Tienda</span>
           </a>
         </li>
         <li>
@@ -82,7 +82,7 @@ function logout() {
             href="#"
           >
             <span class="material-symbols-outlined">equalizer</span>
-            <span class="uppercase">Stats</span>
+            <span class="uppercase">Estadísticas</span>
           </a>
         </li>
       </ul>
@@ -92,14 +92,14 @@ function logout() {
           type="button"
           class="w-full py-unit-2 bg-primary text-on-primary font-label-md text-label-md uppercase pixel-border pixel-shadow hover:bg-primary-fixed-dim active:translate-x-1 active:translate-y-1 active:shadow-none transition-all"
         >
-          START QUEST
+          INICIAR MISIÓN
         </button>
         <button
           type="button"
           class="w-full py-unit-2 bg-surface-variant text-on-surface font-label-md text-label-md uppercase border-2 border-on-surface hover:text-tertiary active:translate-x-1 active:translate-y-1 transition-all"
           @click="logout"
         >
-          LOGOUT
+          SALIR
         </button>
       </div>
     </nav>
@@ -131,10 +131,10 @@ function logout() {
           <h1
             class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-primary uppercase mb-unit-2"
           >
-            Dashboard
+            Panel
           </h1>
           <p class="font-body-lg text-body-lg text-on-surface-variant">
-            System ready. Awaiting command.
+            Sistema listo. Esperando comando.
           </p>
         </div>
 
@@ -146,7 +146,7 @@ function logout() {
           >
             <div class="flex justify-between items-start">
               <span class="font-label-md text-label-md text-secondary uppercase"
-                >EXP Gained</span
+                >EXP ganada</span
               >
               <span class="material-symbols-outlined text-secondary"
                 >trending_up</span
@@ -164,7 +164,7 @@ function logout() {
             class="col-span-1 bg-surface-container pixel-border pixel-shadow p-unit-4 flex flex-col justify-between h-32 hover:-translate-y-1 transition-all"
           >
             <span class="font-label-sm text-label-sm text-tertiary uppercase"
-              >HP Level</span
+              >Nivel de HP</span
             >
             <div class="font-headline-md text-headline-md text-on-surface">
               95%
@@ -180,7 +180,7 @@ function logout() {
             class="col-span-1 bg-surface-container pixel-border pixel-shadow p-unit-4 flex flex-col justify-between h-32 hover:-translate-y-1 transition-all"
           >
             <span class="font-label-sm text-label-sm text-primary uppercase"
-              >MP Level</span
+              >Nivel de MP</span
             >
             <div class="font-headline-md text-headline-md text-on-surface">
               60%
@@ -200,7 +200,7 @@ function logout() {
           >
             <span
               class="font-label-md text-label-md text-on-surface uppercase group-hover:text-primary"
-              >Save State</span
+              >Guardar estado</span
             >
             <span
               class="material-symbols-outlined text-on-surface-variant group-hover:text-primary"
@@ -213,7 +213,7 @@ function logout() {
           >
             <span
               class="font-label-md text-label-md text-on-surface uppercase group-hover:text-secondary"
-              >Load State</span
+              >Cargar estado</span
             >
             <span
               class="material-symbols-outlined text-on-surface-variant group-hover:text-secondary"
@@ -229,7 +229,7 @@ function logout() {
             <h3
               class="font-headline-md text-headline-md text-on-secondary uppercase"
             >
-              Recent Activity
+              Actividad reciente
             </h3>
           </div>
           <div
@@ -248,12 +248,12 @@ function logout() {
               </div>
               <div>
                 <p class="font-label-md text-label-md text-on-surface">
-                  Defeated Slime Boss
+                  Derrotaste al jefe Slime
                 </p>
                 <p
                   class="font-label-sm text-label-sm text-on-surface-variant uppercase mt-1"
                 >
-                  Area: The Dark Woods - 2 hrs ago
+                  Área: Bosques Oscuros - hace 2 horas
                 </p>
               </div>
             </div>
@@ -270,12 +270,12 @@ function logout() {
               </div>
               <div>
                 <p class="font-label-md text-label-md text-on-surface">
-                  Purchased Health Potion x5
+                  Compraste poción de salud x5
                 </p>
                 <p
                   class="font-label-sm text-label-sm text-on-surface-variant uppercase mt-1"
                 >
-                  Merchant: Old Man - 5 hrs ago
+                  Mercader: Anciano - hace 5 horas
                 </p>
               </div>
             </div>
@@ -292,12 +292,12 @@ function logout() {
               </div>
               <div>
                 <p class="font-label-md text-label-md text-on-surface">
-                  Discovered Hidden Area
+                  Descubriste un área oculta
                 </p>
                 <p
                   class="font-label-sm text-label-sm text-on-surface-variant uppercase mt-1"
                 >
-                  Area: Crystal Caverns - 1 day ago
+                  Área: Cavernas de cristal - hace 1 día
                 </p>
               </div>
             </div>
@@ -313,12 +313,12 @@ function logout() {
             <h3
               class="font-headline-md text-headline-md text-on-primary uppercase"
             >
-              Inventory
+              Inventario
             </h3>
             <a
               class="font-label-sm text-label-sm text-on-primary underline uppercase hover:text-on-primary-fixed-variant"
               href="#"
-              >View All</a
+              >Ver todo</a
             >
           </div>
           <div class="p-unit-4 flex-grow grid grid-cols-4 gap-unit-2">
@@ -394,17 +394,6 @@ function logout() {
       <div class="font-headline-md text-headline-md text-outline mb-unit-2">
         PIXEL_DASH
       </div>
-      <ul class="flex gap-unit-4 uppercase">
-        <li>
-          <a class="hover:text-on-surface transition-colors" href="#">Manual</a>
-        </li>
-        <li>
-          <a class="hover:text-on-surface transition-colors" href="#">Privacy</a>
-        </li>
-        <li>
-          <a class="hover:text-on-surface transition-colors" href="#">Support</a>
-        </li>
-      </ul>
       <p class="mt-unit-4">© 199X RETRO_SYSTEMS</p>
     </footer>
   </div>

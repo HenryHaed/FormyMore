@@ -15,7 +15,7 @@ FormyMore/
 │       └── index.ts
 ├── frontend/         # Vue 3 + Vite + TypeScript + Tailwind
 │   ├── .env
-│   └── src/views/    # Landing, Login, Dashboard
+│   └── src/views/    # Landing, Login y secciones protegidas
 └── sqlesquema.md     # Diseño de base de datos (referencia)
 ```
 
@@ -133,7 +133,7 @@ NODE_ENV=development
 
 ```bash
 npm install
-npm run dev
+npm run start:dev
 ```
 
 Si todo va bien verás algo como:
@@ -167,7 +167,8 @@ Prueba en el navegador: [http://localhost:3001/api/health](http://localhost:3001
 ### 2.5 Scripts útiles del backend
 
 ```bash
-npm run dev          # Servidor en modo desarrollo (recarga automática)
+npm run start:dev    # Servidor en modo desarrollo (recarga automática)
+npm run dev          # Alias de start:dev
 npm run build        # Compilar TypeScript → dist/
 npm run start        # Ejecutar build de producción
 npm run schema:sync  # Forzar sincronización de esquema TypeORM
@@ -220,9 +221,29 @@ Abre: [http://localhost:5173](http://localhost:5173)
 
 | URL | Pantalla | Notas |
 |-----|----------|--------|
-| `/` | Landing | Imagen de fondo `bedroomvin.png` |
+| `/` | Landing | Imagen de fondo `bedroomvin.png`; muestra la cuenta si hay sesión |
 | `/login` | Login | Botón **Iniciar Sesión** desde la landing |
-| `/dashboard` | Dashboard | Tras **LOGIN [START]** (sesión mock en `localStorage`) |
+| `/inventario` | Inventario | Protegida; disponible tras iniciar sesión |
+| `/pareja` | Pareja | Protegida; disponible tras iniciar sesión |
+| `/ajustes` | Ajustes | Protegida; disponible tras iniciar sesión |
+
+Usuarios iniciales creados en PostgreSQL al arrancar el backend:
+
+| Usuario | Contraseña |
+|---------|------------|
+| `Andrea` | `Password123.` |
+| `Henry` | `Password123.` |
+
+Las contraseñas se guardan como hash PBKDF2 con salt individual en `usuarios.contrasena_hash`. El frontend inicia sesión contra `POST /api/auth/login` y guarda un token de sesión firmado.
+
+Economía de tokens:
+
+| Acción | Regla |
+|--------|-------|
+| Asignar token | Desde la moneda pixelada de la landing, el usuario autenticado asigna `1` token al otro usuario |
+| Acumular tokens | El receptor suma tokens en `usuarios.saldo_tokens` |
+| Convertir SuperToken | El usuario puede canjear `20` tokens propios por `1` SuperToken |
+| Auditoría | Cada asignación se registra en `transacciones_tokens` |
 
 ---
 
@@ -234,7 +255,7 @@ Necesitas **2 terminales abiertas a la vez**:
 ┌─────────────────────────────┐  ┌─────────────────────────────┐
 │  TERMINAL 1 — Backend       │  │  TERMINAL 2 — Frontend      │
 │  cd backend                 │  │  cd frontend                │
-│  npm run dev                │  │  npm run dev                │
+│  npm run start:dev          │  │  npm run dev                │
 │  → :3001                    │  │  → :5173                    │
 └─────────────────────────────┘  └─────────────────────────────┘
                  │                              │
@@ -248,7 +269,7 @@ Necesitas **2 terminales abiertas a la vez**:
 1. Servicio **PostgreSQL** en ejecución (Windows: Servicios, o el tray icon de Postgres).
 2. Base de datos `FormyMore` creada en pgAdmin.
 3. `backend/.env` con password y `DB_DATABASE=FormyMore`.
-4. Terminal 1: `cd backend && npm run dev`.
+4. Terminal 1: `cd backend && npm run start:dev`.
 5. Terminal 2: `cd frontend && npm run dev`.
 6. Navegador: `http://localhost:5173`.
 
@@ -261,7 +282,7 @@ Necesitas **2 terminales abiertas a la vez**:
 | `password authentication failed` | `DB_PASSWORD` en `backend/.env` |
 | `database "FormyMore" does not exist` | Créala en pgAdmin con ese nombre exacto |
 | `ECONNREFUSED 5432` | PostgreSQL no está corriendo |
-| Backend arranca pero no hay tablas | `DB_SYNC=true` y reinicia `npm run dev`; Refresh en pgAdmin |
+| Backend arranca pero no hay tablas | `DB_SYNC=true` y reinicia `npm run start:dev`; Refresh en pgAdmin |
 | Frontend no habla con API | Backend en `:3001`; `VITE_API_URL` correcto |
 | Puerto 3001 o 5173 ocupado | Cierra el proceso anterior o cambia `PORT` / puerto de Vite |
 

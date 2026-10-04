@@ -46,6 +46,9 @@ export class Usuario {
   @Column({ name: "saldo_tokens", type: "int", default: 0 })
   saldoTokens!: number;
 
+  @Column({ name: "super_tokens", type: "int", default: 0 })
+  superTokens!: number;
+
   @CreateDateColumn({ name: "creado_en", type: "timestamp" })
   creadoEn!: Date;
 
