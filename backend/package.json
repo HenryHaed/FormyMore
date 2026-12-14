@@ -2,6 +2,9 @@
   "name": "formymore-backend",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "20.x"
+  },
   "scripts": {
     "start:dev": "node --use-system-ca ./node_modules/ts-node-dev/lib/bin.js --respawn --transpile-only src/index.ts",
     "dev": "npm run start:dev",
@@ -12,6 +15,7 @@
     "schema:log": "typeorm-ts-node-commonjs schema:log -d src/data-source.ts"
   },
   "dependencies": {
+    "@vercel/blob": "^1.1.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",

@@ -709,7 +709,11 @@ async function convertSuperToken() {
       </div>
     </div>
 
-    <AcuarioOverlay :open="isAcuarioOpen" @close="closeAcuario" />
+    <AcuarioOverlay
+      :open="isAcuarioOpen"
+      :api-url="apiUrl"
+      @close="closeAcuario"
+    />
 
     <CartasModal
       :open="isCartasOpen"

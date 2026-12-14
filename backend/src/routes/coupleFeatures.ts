@@ -463,9 +463,14 @@ export function createCoupleFeatureRoutes(helpers: AuthHelpers) {
           : null;
 
       const album = await ensureCategoriaAlbum(usuario.parejaId, categoria);
-      const storageKey = `pareja-${usuario.parejaId}/${categoria}/${Date.now()}-${usuario.id}.bin`;
+      const objectKey = `pareja-${usuario.parejaId}/${categoria}/${Date.now()}-${usuario.id}.bin`;
       const encrypted = encryptBuffer(file.buffer);
-      await putObject(storageKey, encrypted, "application/octet-stream");
+      const stored = await putObject(
+        objectKey,
+        encrypted,
+        "application/octet-stream"
+      );
+      const storageKey = stored.key;
 
       const repo = AppDataSource.getRepository(Foto);
       const saved = await repo.save(

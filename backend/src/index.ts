@@ -1,6 +1,5 @@
 import "reflect-metadata";
 import path from "path";
-import fs from "fs";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -31,6 +30,16 @@ import {
   consumePasswordResetCode,
   savePasswordResetCode,
 } from "./passwordReset";
+import {
+  ACUARIO_BLOB_PATH,
+  ACUARIO_MAX_BYTES,
+  acuarioUploadMode,
+  replaceBlobAcuarioVideo,
+  replaceLocalAcuarioVideo,
+  resolveAcuarioVideoUrl,
+  saveAcuarioVideoUrl,
+} from "./acuario";
+import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 
 dotenv.config();
 
@@ -42,6 +51,34 @@ const app = express();
 const PORT = process.env.PORT || 3005;
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 const uploadsDir = path.join(__dirname, "uploads");
+
+let dbReady: Promise<void> | null = null;
+
+async function ensureDatabase() {
+  if (AppDataSource.isInitialized) return;
+  if (!dbReady) {
+    dbReady = AppDataSource.initialize()
+      .then(async () => {
+        await seedAuthUsers();
+        const tableNames = AppDataSource.entityMetadatas
+          .map((m) => m.tableName)
+          .sort();
+        console.log(
+          "Database connected:",
+          process.env.DB_DATABASE || process.env.DATABASE_URL ? "ok" : "FormyMore"
+        );
+        console.log(
+          `Tables synced (${tableNames.length}):`,
+          tableNames.join(", ")
+        );
+      })
+      .catch((error) => {
+        dbReady = null;
+        throw error;
+      });
+  }
+  await dbReady;
+}
 
 app.disable("x-powered-by");
 app.use((req, res, next) => {
@@ -61,7 +98,7 @@ app.use(
         .split(",")
         .map((value) => value.trim());
 
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes("*")) {
         callback(null, true);
         return;
       }
@@ -70,6 +107,20 @@ app.use(
     },
   })
 );
+
+app.use(async (_req, res, next) => {
+  if (!process.env.VERCEL) {
+    next();
+    return;
+  }
+  try {
+    await ensureDatabase();
+    next();
+  } catch (error) {
+    console.error("Database init error:", error);
+    res.status(500).json({ message: "Base de datos no disponible." });
+  }
+});
 app.use(
   "/uploads",
   express.static(uploadsDir, {
@@ -525,6 +576,29 @@ app.get("/api/settings/me", async (req, res) => {
       : null,
     smtpConfigured: isSmtpConfigured(),
     isSuperuser,
+    acuarioUploadMode: acuarioUploadMode(),
+  });
+});
+
+app.get("/api/acuario", async (req, res) => {
+  const payload = getAuthPayload(req);
+  let parejaId: number | null = null;
+  if (payload) {
+    const usuario = await AppDataSource.getRepository(Usuario).findOne({
+      where: { id: payload.sub },
+    });
+    parejaId = usuario?.parejaId ?? null;
+  }
+
+  const proto = (req.headers["x-forwarded-proto"] as string) || req.protocol;
+  const host = req.get("host") || `localhost:${PORT}`;
+  const publicBase = process.env.PUBLIC_API_URL || `${proto}://${host}`;
+  const resolved = await resolveAcuarioVideoUrl(parejaId, publicBase);
+  const bust = Date.now();
+  const sep = resolved.url.includes("?") ? "&" : "?";
+  return res.json({
+    url: `${resolved.url}${sep}v=${bust}`,
+    storage: resolved.storage,
   });
 });
 
@@ -663,23 +737,134 @@ app.post(
     const usuario = await requireUsuario(req, res);
     if (!usuario) return;
 
+    if (acuarioUploadMode() === "blob") {
+      return res.status(400).json({
+        message:
+          "En producción sube el video con el modo Blob (cliente). Usa /api/settings/acuario-video/upload.",
+        mode: "blob",
+      });
+    }
+
     const file = req.file;
     if (!file) {
       return res.status(400).json({ message: "Selecciona un video (máx. 30 MB)." });
     }
 
-    const target = path.join(uploadsDir, "acuario.mp4");
     try {
-      fs.writeFileSync(target, file.buffer);
+      // Reemplazo total: borra el mp4 anterior y escribe el nuevo (un solo archivo).
+      await replaceLocalAcuarioVideo(file.buffer);
+      await saveAcuarioVideoUrl(usuario.parejaId, null);
     } catch (error) {
       console.error("acuario video write error:", error);
       return res.status(500).json({ message: "No se pudo guardar el video." });
     }
 
     return res.json({
-      message: "Video del acuario actualizado. Se usa al abrir el acuario.",
+      message:
+        "Video del acuario reemplazado. El anterior se eliminó para ahorrar espacio.",
       sizeMb: Number((file.size / (1024 * 1024)).toFixed(2)),
+      mode: "local",
     });
+  }
+);
+
+/** Client upload (Vercel Blob): token + callback. Reemplaza el mismo pathname. */
+app.post("/api/settings/acuario-video/upload", async (req, res) => {
+  const usuario = await requireUsuario(req, res);
+  if (!usuario) return;
+
+  if (acuarioUploadMode() !== "blob") {
+    return res.status(400).json({
+      message: "STORAGE_DRIVER no es vercel-blob.",
+      mode: "local",
+    });
+  }
+
+  const body = req.body as HandleUploadBody;
+  try {
+    const json = await handleUpload({
+      body,
+      request: req,
+      token: process.env.BLOB_READ_WRITE_TOKEN,
+      onBeforeGenerateToken: async () => ({
+        allowedContentTypes: [
+          "video/mp4",
+          "video/webm",
+          "video/quicktime",
+          "video/*",
+        ],
+        maximumSizeInBytes: ACUARIO_MAX_BYTES,
+        allowOverwrite: true,
+        addRandomSuffix: false,
+        cacheControlMaxAge: 60,
+        tokenPayload: JSON.stringify({
+          userId: usuario.id,
+          parejaId: usuario.parejaId,
+        }),
+      }),
+      onUploadCompleted: async ({ blob, tokenPayload }) => {
+        let parejaId = usuario.parejaId;
+        try {
+          if (tokenPayload) {
+            const parsed = JSON.parse(tokenPayload) as { parejaId?: number };
+            if (parsed.parejaId) parejaId = parsed.parejaId;
+          }
+        } catch {
+          // keep parejaId from session
+        }
+        await saveAcuarioVideoUrl(parejaId, blob.url);
+      },
+    });
+    return res.json(json);
+  } catch (error) {
+    console.error("acuario blob upload error:", error);
+    return res.status(400).json({
+      message:
+        error instanceof Error ? error.message : "No se pudo preparar la subida.",
+    });
+  }
+});
+
+/** Fallback server-side put a Blob (archivos pequeños / scripts). */
+app.post(
+  "/api/settings/acuario-video/blob",
+  (req, res, next) => {
+    acuarioUpload.single("video")(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({
+          message: err.message || "Video inválido. Máximo 30 MB.",
+        });
+      }
+      next();
+    });
+  },
+  async (req, res) => {
+    const usuario = await requireUsuario(req, res);
+    if (!usuario) return;
+    if (acuarioUploadMode() !== "blob") {
+      return res.status(400).json({ message: "Usa STORAGE_DRIVER=vercel-blob." });
+    }
+    const file = req.file;
+    if (!file) {
+      return res.status(400).json({ message: "Selecciona un video." });
+    }
+    try {
+      const url = await replaceBlobAcuarioVideo(
+        file.buffer,
+        file.mimetype || "video/mp4"
+      );
+      await saveAcuarioVideoUrl(usuario.parejaId, url);
+      return res.json({
+        message:
+          "Video del acuario reemplazado en Blob (un solo archivo, overwrite).",
+        url,
+        pathname: ACUARIO_BLOB_PATH,
+        sizeMb: Number((file.size / (1024 * 1024)).toFixed(2)),
+      });
+    } catch (error) {
+      console.error("acuario blob put error:", error);
+      return res.status(500).json({ message: "No se pudo subir a Blob." });
+    }
   }
 );
 
@@ -722,17 +907,17 @@ app.use(
   })
 );
 
-AppDataSource.initialize()
-  .then(async () => {
-    await seedAuthUsers();
-    const tableNames = AppDataSource.entityMetadatas.map((m) => m.tableName).sort();
-    console.log("Database connected:", process.env.DB_DATABASE || "FormyMore");
-    console.log(`Tables synced (${tableNames.length}):`, tableNames.join(", "));
-    app.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
+export default app;
+
+if (!process.env.VERCEL) {
+  ensureDatabase()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Server running on http://localhost:${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error("Database connection error:", error);
+      process.exit(1);
     });
-  })
-  .catch((error) => {
-    console.error("Database connection error:", error);
-    process.exit(1);
-  });
+}

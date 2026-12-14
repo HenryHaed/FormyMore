@@ -1,10 +1,16 @@
 import fs from "fs/promises";
 import path from "path";
+import { del, put } from "@vercel/blob";
 
 export type StoredObject = {
   key: string;
   size: number;
+  url?: string;
 };
+
+function storageDriver() {
+  return (process.env.STORAGE_DRIVER || "local").toLowerCase();
+}
 
 function localRoot() {
   return path.join(__dirname, "uploads", "objects");
@@ -14,21 +20,33 @@ async function ensureDir(dir: string) {
   await fs.mkdir(dir, { recursive: true });
 }
 
+function requireBlobToken() {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    throw new Error(
+      "BLOB_READ_WRITE_TOKEN es requerido con STORAGE_DRIVER=vercel-blob."
+    );
+  }
+}
+
 /**
- * Abstraction for local disk (dev) or Vercel Blob (prod later).
- * Private photos must never be exposed via public static URLs.
+ * Abstraction for local disk (dev) or Vercel Blob (prod).
+ * Photos are encrypted before storage; served only via authenticated API.
  */
 export async function putObject(
   key: string,
   data: Buffer,
-  _contentType?: string
+  contentType = "application/octet-stream"
 ): Promise<StoredObject> {
-  const driver = process.env.STORAGE_DRIVER || "local";
-
-  if (driver === "vercel-blob") {
-    throw new Error(
-      "STORAGE_DRIVER=vercel-blob aún no configurado. Usa local en desarrollo o añade @vercel/blob."
-    );
+  if (storageDriver() === "vercel-blob") {
+    requireBlobToken();
+    const blob = await put(key, data, {
+      access: "public",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType,
+      token: process.env.BLOB_READ_WRITE_TOKEN,
+    });
+    return { key: blob.url, size: data.length, url: blob.url };
   }
 
   const fullPath = path.join(localRoot(), key);
@@ -38,10 +56,12 @@ export async function putObject(
 }
 
 export async function getObject(key: string): Promise<Buffer> {
-  const driver = process.env.STORAGE_DRIVER || "local";
-
-  if (driver === "vercel-blob") {
-    throw new Error("STORAGE_DRIVER=vercel-blob aún no configurado.");
+  if (storageDriver() === "vercel-blob" || /^https?:\/\//i.test(key)) {
+    const response = await fetch(key);
+    if (!response.ok) {
+      throw new Error("Objeto no encontrado en Blob.");
+    }
+    return Buffer.from(await response.arrayBuffer());
   }
 
   const fullPath = path.join(localRoot(), key);
@@ -49,10 +69,14 @@ export async function getObject(key: string): Promise<Buffer> {
 }
 
 export async function deleteObject(key: string): Promise<void> {
-  const driver = process.env.STORAGE_DRIVER || "local";
-
-  if (driver === "vercel-blob") {
-    throw new Error("STORAGE_DRIVER=vercel-blob aún no configurado.");
+  if (storageDriver() === "vercel-blob" || /^https?:\/\//i.test(key)) {
+    requireBlobToken();
+    try {
+      await del(key, { token: process.env.BLOB_READ_WRITE_TOKEN });
+    } catch {
+      // ignore missing
+    }
+    return;
   }
 
   const fullPath = path.join(localRoot(), key);
@@ -62,4 +86,8 @@ export async function deleteObject(key: string): Promise<void> {
     const err = error as NodeJS.ErrnoException;
     if (err.code !== "ENOENT") throw error;
   }
+}
+
+export function isBlobStorage() {
+  return storageDriver() === "vercel-blob";
 }

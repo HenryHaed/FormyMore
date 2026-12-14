@@ -10,6 +10,7 @@ const userEmail = ref("");
 const partnerName = ref("");
 const smtpConfigured = ref(false);
 const isSuperuser = ref(false);
+const acuarioMode = ref<"local" | "blob">("local");
 
 const videoFile = ref<File | null>(null);
 const videoInput = ref<HTMLInputElement | null>(null);
@@ -63,6 +64,7 @@ async function loadMe() {
   partnerName.value = data.pareja?.nombre || "";
   smtpConfigured.value = Boolean(data.smtpConfigured);
   isSuperuser.value = Boolean(data.isSuperuser);
+  acuarioMode.value = data.acuarioUploadMode === "blob" ? "blob" : "local";
 }
 
 function onVideoPick(event: Event) {
@@ -88,8 +90,8 @@ function onVideoPick(event: Event) {
 }
 
 async function uploadAcuarioVideo() {
-  const headers = authHeaders(false);
-  if (!headers || !videoFile.value) {
+  const token = getToken();
+  if (!token || !videoFile.value) {
     videoErr.value = "Selecciona un video (máx. 30 MB).";
     return;
   }
@@ -97,27 +99,44 @@ async function uploadAcuarioVideo() {
   videoErr.value = "";
   videoMsg.value = "";
   try {
-    const body = new FormData();
-    body.append("video", videoFile.value);
-    const res = await fetch(`${apiUrl}/api/settings/acuario-video`, {
-      method: "POST",
-      headers,
-      body,
-    });
-    const data = await res.json();
-    if (res.status === 401) {
-      router.push({ name: "login" });
-      return;
+    if (acuarioMode.value === "blob") {
+      const { upload } = await import("@vercel/blob/client");
+      await upload("acuario/acuario.mp4", videoFile.value, {
+        access: "public",
+        multipart: true,
+        handleUploadUrl: `${apiUrl}/api/settings/acuario-video/upload`,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      videoMsg.value =
+        "Video del acuario reemplazado. El anterior se sobrescribió (un solo archivo).";
+    } else {
+      const headers = authHeaders(false);
+      if (!headers) return;
+      const body = new FormData();
+      body.append("video", videoFile.value);
+      const res = await fetch(`${apiUrl}/api/settings/acuario-video`, {
+        method: "POST",
+        headers,
+        body,
+      });
+      const data = await res.json();
+      if (res.status === 401) {
+        router.push({ name: "login" });
+        return;
+      }
+      if (!res.ok) {
+        videoErr.value = data.message || "No se pudo subir.";
+        return;
+      }
+      videoMsg.value = data.message;
     }
-    if (!res.ok) {
-      videoErr.value = data.message || "No se pudo subir.";
-      return;
-    }
-    videoMsg.value = data.message;
     videoFile.value = null;
     if (videoInput.value) videoInput.value.value = "";
-  } catch {
-    videoErr.value = "No se pudo conectar con el servidor.";
+  } catch (error) {
+    videoErr.value =
+      error instanceof Error
+        ? error.message
+        : "No se pudo conectar con el servidor.";
   } finally {
     videoLoading.value = false;
   }
@@ -266,7 +285,8 @@ onMounted(() => {
         </header>
         <div class="space-y-4 p-6">
           <p class="font-body-md text-on-surface-variant">
-            Reemplaza el video del acuario. Máximo <strong>30 MB</strong> (mp4
+            Reemplaza el video del acuario por completo (el anterior se elimina
+            para ahorrar espacio). Máximo <strong>30 MB</strong> (mp4
             recomendado).
           </p>
           <input

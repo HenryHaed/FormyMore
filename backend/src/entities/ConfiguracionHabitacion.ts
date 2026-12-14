@@ -25,6 +25,14 @@ export class ConfiguracionHabitacion {
   @Column({ name: "url_imagen_fondo", type: "varchar", length: 500, nullable: true })
   urlImagenFondo!: string | null;
 
+  @Column({
+    name: "url_video_acuario",
+    type: "varchar",
+    length: 1000,
+    nullable: true,
+  })
+  urlVideoAcuario!: string | null;
+
   @Column({ name: "estilo_cuarto", type: "varchar", length: 100, default: "retro_cyberpunk" })
   estiloCuarto!: string;
 

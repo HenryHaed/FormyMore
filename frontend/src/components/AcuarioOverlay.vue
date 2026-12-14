@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 const props = defineProps<{
   open: boolean;
   videoSrc?: string;
+  apiUrl?: string;
 }>();
 
 const emit = defineEmits<{
@@ -12,16 +13,32 @@ const emit = defineEmits<{
 
 const videoRef = ref<HTMLVideoElement | null>(null);
 const isMobilePortrait = ref(false);
+const fetchedSrc = ref("");
 let mediaQuery: MediaQueryList | null = null;
+
+const apiBase = computed(() =>
+  (props.apiUrl || import.meta.env.VITE_API_URL || "http://localhost:3005").replace(
+    /\/$/,
+    ""
+  )
+);
 
 const resolvedSrc = computed(() => {
   if (props.videoSrc) return props.videoSrc;
-  const apiBase = (import.meta.env.VITE_API_URL || "http://localhost:3005").replace(
-    /\/$/,
-    ""
-  );
-  return `${apiBase}/uploads/acuario.mp4`;
+  if (fetchedSrc.value) return fetchedSrc.value;
+  return `${apiBase.value}/uploads/acuario.mp4`;
 });
+
+async function loadVideoUrl() {
+  try {
+    const res = await fetch(`${apiBase.value}/api/acuario`);
+    if (!res.ok) return;
+    const data = (await res.json()) as { url?: string };
+    if (data.url) fetchedSrc.value = data.url;
+  } catch {
+    // fallback local path
+  }
+}
 
 function syncViewport() {
   isMobilePortrait.value =
@@ -73,6 +90,7 @@ watch(
     document.body.style.overflow = isOpen ? "hidden" : "";
     if (isOpen) {
       syncViewport();
+      await loadVideoUrl();
       await startPlayback();
     } else {
       stopPlayback();

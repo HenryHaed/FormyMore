@@ -161,11 +161,12 @@ openssl rand -hex 32
 
 Pega el resultado en `FILE_ENCRYPTION_KEY`.
 
-**Vercel Blob (solo cuando despliegues a Vercel)**
+**Vercel Blob (producción)**
 
-1. En el proyecto Vercel → Storage → Blob → Create.
+1. En el proyecto del **backend** en Vercel → Storage → Blob → Create (**Public**).
 2. Copia el token `BLOB_READ_WRITE_TOKEN`.
-3. Pon `STORAGE_DRIVER=vercel-blob` (el driver Blob se conectará en una iteración de deploy).
+3. Variables: `STORAGE_DRIVER=vercel-blob` y `BLOB_READ_WRITE_TOKEN=...`.
+4. El video del acuario se sube desde el navegador a Blob y **sobrescribe** el mismo archivo (`acuario/acuario.mp4`) para no acumular espacio.
 
 **SMTP / Gmail (cambiar contraseña con código)**
 
@@ -345,8 +346,82 @@ Necesitas **2 terminales abiertas a la vez**:
 
 ---
 
-## 6. Stack técnico
+## 6. Despliegue en Vercel
 
-- **Backend:** Express, TypeORM, PostgreSQL (`pg`), TypeScript
+Hace falta **dos proyectos** en Vercel (frontend + backend) más una base Postgres en la nube (Neon recomendado) y un Blob store público.
+
+### 6.1 Base de datos (Neon)
+
+1. Crea cuenta en [https://neon.tech](https://neon.tech) → New Project.
+2. Copia el connection string (`DATABASE_URL`, con `sslmode=require`).
+3. (Opcional) En el primer arranque del backend con `DB_SYNC=true` se crean las tablas; luego pon `DB_SYNC=false`.
+
+### 6.2 Backend en Vercel
+
+1. Sube el repo a GitHub (si aún no está).
+2. En [vercel.com/new](https://vercel.com/new) → Importa el repo.
+3. **Root Directory:** `backend`.
+4. Framework: Other. Build Command vacío o `npm run build`. Output vacío (usa `api/`).
+5. Crea **Storage → Blob** (acceso **Public**) y conéctalo al proyecto.
+6. Environment Variables:
+
+| Variable | Valor |
+|----------|--------|
+| `DATABASE_URL` | URL de Neon |
+| `DB_SYNC` | `true` solo el primer deploy; luego `false` |
+| `DB_SSL` | `true` |
+| `NODE_ENV` | `production` |
+| `AUTH_SECRET` | secreto largo aleatorio |
+| `CORS_ORIGIN` | `https://TU-FRONTEND.vercel.app` |
+| `PUBLIC_API_URL` | `https://TU-BACKEND.vercel.app` |
+| `TMDB_API_KEY` | tu key |
+| `FILE_ENCRYPTION_KEY` | `openssl rand -hex 32` |
+| `STORAGE_DRIVER` | `vercel-blob` |
+| `BLOB_READ_WRITE_TOKEN` | (auto si conectaste Blob) |
+| `SMTP_*` / `ANDREA_EMAIL` / `HENRY_EMAIL` | igual que en local |
+
+7. Deploy. Anota la URL del backend (ej. `https://formymore-api.vercel.app`).
+
+### 6.3 Frontend en Vercel
+
+1. Otro proyecto en Vercel → mismo repo.
+2. **Root Directory:** `frontend`.
+3. Framework: Vite (detectado). Build: `npm run build`. Output: `dist`.
+4. Variable:
+
+| Variable | Valor |
+|----------|--------|
+| `VITE_API_URL` | `https://TU-BACKEND.vercel.app` (sin barra final) |
+
+5. Deploy. Anota la URL (ej. `https://formymore.vercel.app`).
+6. Vuelve al backend y actualiza `CORS_ORIGIN` con la URL real del frontend → Redeploy.
+
+### 6.4 Resumen rápido
+
+```
+GitHub repo FormyMore
+        │
+        ├─► Vercel proyecto A  (root: frontend)  →  https://….vercel.app
+        │         VITE_API_URL ──► backend
+        │
+        └─► Vercel proyecto B  (root: backend)   →  https://….vercel.app
+                  │
+                  ├─ Neon Postgres (DATABASE_URL)
+                  └─ Vercel Blob   (STORAGE_DRIVER=vercel-blob)
+```
+
+CLI opcional:
+
+```bash
+npm i -g vercel
+cd frontend && vercel          # sigue el asistente; root = frontend
+cd ../backend && vercel       # root = backend; pega las env vars
+```
+
+---
+
+## 7. Stack técnico
+
+- **Backend:** Express, TypeORM, PostgreSQL (`pg`), TypeScript, Vercel Blob
 - **Frontend:** Vue 3, Vue Router, Vite, Tailwind CSS
 - **Esquema:** definido en `sqlesquema.md` e implementado en `backend/src/entities/`
