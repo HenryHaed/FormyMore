@@ -10,13 +10,11 @@
 
 @layer utilities {
   .scanlines {
-    background: linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0),
-      rgba(255, 255, 255, 0) 50%,
-      rgba(0, 0, 0, 0.1) 50%,
-      rgba(0, 0, 0, 0.1)
-    );
+    background: linear-gradient(to bottom,
+        rgba(255, 255, 255, 0),
+        rgba(255, 255, 255, 0) 50%,
+        rgba(0, 0, 0, 0.1) 50%,
+        rgba(0, 0, 0, 0.1));
     background-size: 100% 4px;
     pointer-events: none;
   }
@@ -71,15 +69,19 @@
   0% {
     opacity: 0.95;
   }
+
   5% {
     opacity: 0.85;
   }
+
   10% {
     opacity: 0.95;
   }
+
   15% {
     opacity: 1;
   }
+
   100% {
     opacity: 1;
   }
@@ -87,4 +89,86 @@
 
 .crt-flicker {
   animation: flicker 4s infinite;
+}
+
+@keyframes object-pulse {
+  0%,
+  100% {
+    filter: brightness(1) drop-shadow(0 0 2px rgba(255, 183, 128, 0.2));
+  }
+
+  50% {
+    filter: brightness(1.04) drop-shadow(0 0 6px rgba(255, 183, 128, 0.45));
+  }
+}
+
+.object-highlight {
+  transform-origin: center center;
+  transform: translateY(0) scale(1);
+  animation: object-pulse 3.6s ease-in-out infinite;
+  will-change: transform, filter;
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.35s ease-out;
+}
+
+.group\/hotspot:hover .object-highlight,
+.group\/hotspot:focus-visible .object-highlight,
+.room-object-selected .object-highlight {
+  animation: none;
+  transform: translateY(-2px) scale(1.04);
+  filter: brightness(1.08) drop-shadow(0 0 5px rgba(255, 183, 128, 0.75))
+    drop-shadow(0 0 12px rgba(191, 195, 244, 0.45));
+}
+
+.room-viewport {
+  overflow: hidden;
+}
+
+@media (max-width: 767px) {
+  .room-viewport {
+    --room-height: clamp(280px, 65svh, 680px);
+    width: 100%;
+    height: var(--room-height);
+    overflow: hidden;
+  }
+
+  .room-scene {
+    width: max(250%, calc(var(--room-height) * 1.777));
+  }
+
+  .room-object-selected {
+    outline: 2px solid theme("colors.secondary");
+    outline-offset: 4px;
+  }
+
+  .room-control {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px;
+    border: 2px solid theme("colors.primary");
+    background: theme("colors.surface");
+    color: theme("colors.primary");
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    touch-action: manipulation;
+  }
+
+  .room-control:focus-visible {
+    outline: 2px solid theme("colors.secondary");
+    outline-offset: 2px;
+  }
+
+  .room-control:active {
+    background: theme("colors.primary-container");
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .object-highlight,
+  .crt-flicker {
+    animation: none;
+    transition: none;
+  }
 }

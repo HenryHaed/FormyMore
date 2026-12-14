@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "start:dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "start:dev": "node --use-system-ca ./node_modules/ts-node-dev/lib/bin.js --respawn --transpile-only src/index.ts",
     "dev": "npm run start:dev",
     "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "node --use-system-ca dist/index.js",
     "typeorm": "typeorm-ts-node-commonjs -d src/data-source.ts",
     "schema:sync": "typeorm-ts-node-commonjs schema:sync -d src/data-source.ts",
     "schema:log": "typeorm-ts-node-commonjs schema:log -d src/data-source.ts"
@@ -15,14 +15,19 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "multer": "^1.4.5-lts.2",
+    "nodemailer": "^10.6.7",
     "pg": "^8.13.1",
     "reflect-metadata": "^0.2.2",
+    "sharp": "^0.33.5",
     "typeorm": "^0.3.20"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
+    "@types/multer": "^1.4.13",
     "@types/node": "^22.10.5",
+    "@types/nodemailer": "^8.0.2",
     "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.7.3"

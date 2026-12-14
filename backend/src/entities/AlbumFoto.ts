@@ -9,6 +9,7 @@ import {
 } from "typeorm";
 import { Pareja } from "./Pareja";
 import { Foto } from "./Foto";
+import { Usuario } from "./Usuario";
 
 @Entity("albumes_fotos")
 export class AlbumFoto {
@@ -21,6 +22,13 @@ export class AlbumFoto {
   @ManyToOne(() => Pareja, (pareja) => pareja.albumes, { onDelete: "CASCADE" })
   @JoinColumn({ name: "pareja_id" })
   pareja!: Pareja;
+
+  @Column({ name: "owner_id", type: "int", nullable: true })
+  ownerId!: number | null;
+
+  @ManyToOne(() => Usuario, { nullable: true, onDelete: "SET NULL" })
+  @JoinColumn({ name: "owner_id" })
+  owner!: Usuario | null;
 
   @Column({ type: "varchar", length: 255 })
   titulo!: string;

@@ -31,8 +31,15 @@ export class MensajeChat {
   @JoinColumn({ name: "receptor_id" })
   receptor!: Usuario;
 
+  @Column({ type: "varchar", length: 255, default: "Sin título" })
+  titulo!: string;
+
   @Column({ type: "text" })
   contenido!: string;
+
+  /** borrador | enviado */
+  @Column({ type: "varchar", length: 20, default: "enviado" })
+  estado!: string;
 
   @Column({ type: "boolean", default: false })
   leido!: boolean;

@@ -1,20 +1,36 @@
 import "reflect-metadata";
+import path from "path";
+import fs from "fs";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import multer from "multer";
 import { ILike } from "typeorm";
 import { AppDataSource } from "./data-source";
 import { entities } from "./entities";
 import { Usuario } from "./entities/Usuario";
 import { TransaccionToken } from "./entities/TransaccionToken";
+import { MensajeChat } from "./entities/MensajeChat";
 import {
+  applyPassword,
   createAuthToken,
   getBearerToken,
   hashPassword,
+  unsealPassword,
   verifyAuthToken,
   verifyPassword,
 } from "./auth";
 import { seedAuthUsers } from "./seed";
+import { createCoupleFeatureRoutes } from "./routes/coupleFeatures";
+import {
+  generateVerificationCode,
+  isSmtpConfigured,
+  sendMail,
+} from "./mail";
+import {
+  consumePasswordResetCode,
+  savePasswordResetCode,
+} from "./passwordReset";
 
 dotenv.config();
 
@@ -23,21 +39,24 @@ if (process.env.NODE_ENV === "production" && !process.env.AUTH_SECRET) {
 }
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3005;
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+const uploadsDir = path.join(__dirname, "uploads");
 
 app.disable("x-powered-by");
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
-  res.setHeader("Cache-Control", "no-store");
+  if (!req.path.startsWith("/uploads")) {
+    res.setHeader("Cache-Control", "no-store");
+  }
   next();
 });
 app.use(
   cors({
     origin: (origin, callback) => {
       const allowedOrigins = (
-        process.env.CORS_ORIGIN || "http://localhost:5173,http://localhost:5174"
+        process.env.CORS_ORIGIN || "http://localhost:5175"
       )
         .split(",")
         .map((value) => value.trim());
@@ -51,7 +70,29 @@ app.use(
     },
   })
 );
-app.use(express.json({ limit: "32kb" }));
+app.use(
+  "/uploads",
+  express.static(uploadsDir, {
+    fallthrough: false,
+    setHeaders(res) {
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.setHeader("Accept-Ranges", "bytes");
+    },
+  })
+);
+app.use(express.json({ limit: "64kb" }));
+
+const acuarioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 30 * 1024 * 1024 },
+  fileFilter(_req, file, cb) {
+    if (!file.mimetype.startsWith("video/")) {
+      cb(new Error("Solo se permiten videos (máx. 30 MB)."));
+      return;
+    }
+    cb(null, true);
+  },
+});
 
 function isLoginRateLimited(ip: string) {
   const now = Date.now();
@@ -69,6 +110,47 @@ function isLoginRateLimited(ip: string) {
 function getAuthPayload(req: express.Request) {
   const token = getBearerToken(req);
   return token ? verifyAuthToken(token) : null;
+}
+
+async function requireUsuario(req: express.Request, res: express.Response) {
+  const payload = getAuthPayload(req);
+
+  if (!payload) {
+    res.status(401).json({ message: "Debes iniciar sesión." });
+    return null;
+  }
+
+  const usuario = await AppDataSource.getRepository(Usuario).findOne({
+    where: { id: payload.sub },
+  });
+
+  if (!usuario) {
+    res.status(401).json({ message: "Sesión inválida o expirada." });
+    return null;
+  }
+
+  return usuario;
+}
+
+async function getParejaUsuario(usuario: Usuario) {
+  const usuariosPareja = await AppDataSource.getRepository(Usuario).find({
+    where: { parejaId: usuario.parejaId },
+    order: { id: "ASC" },
+  });
+  return usuariosPareja.find((otro) => otro.id !== usuario.id) || null;
+}
+
+function serializeMensaje(mensaje: MensajeChat) {
+  return {
+    id: mensaje.id,
+    emisorId: mensaje.emisorId,
+    receptorId: mensaje.receptorId,
+    titulo: mensaje.titulo,
+    contenido: mensaje.contenido,
+    estado: mensaje.estado,
+    leido: mensaje.leido,
+    creadoEn: mensaje.creadoEn,
+  };
 }
 
 app.get("/api/health", (_req, res) => {
@@ -249,6 +331,396 @@ app.post("/api/tokens/convert-super", async (req, res) => {
     },
   });
 });
+
+app.get("/api/cartas", async (req, res) => {
+  const usuario = await requireUsuario(req, res);
+  if (!usuario) return;
+
+  const pareja = await getParejaUsuario(usuario);
+  if (!pareja) {
+    return res.status(400).json({ message: "No hay pareja vinculada." });
+  }
+
+  const mensajeRepository = AppDataSource.getRepository(MensajeChat);
+  const [propios, recibidos] = await Promise.all([
+    mensajeRepository.find({
+      where: { emisorId: usuario.id },
+      order: { creadoEn: "DESC" },
+    }),
+    mensajeRepository.find({
+      where: {
+        receptorId: usuario.id,
+        emisorId: pareja.id,
+        estado: "enviado",
+      },
+      order: { creadoEn: "DESC" },
+    }),
+  ]);
+
+  return res.json({
+    pareja: { id: pareja.id, nombre: pareja.nombre },
+    propios: propios.map(serializeMensaje),
+    recibidos: recibidos.map(serializeMensaje),
+  });
+});
+
+app.post("/api/cartas", async (req, res) => {
+  const usuario = await requireUsuario(req, res);
+  if (!usuario) return;
+
+  const pareja = await getParejaUsuario(usuario);
+  if (!pareja) {
+    return res.status(400).json({ message: "No hay pareja vinculada." });
+  }
+
+  const { titulo, contenido, estado } = req.body as {
+    titulo?: string;
+    contenido?: string;
+    estado?: string;
+  };
+
+  const estadoFinal = estado === "borrador" ? "borrador" : "enviado";
+  const texto = typeof contenido === "string" ? contenido.trim() : "";
+  const tituloFinal =
+    typeof titulo === "string" && titulo.trim()
+      ? titulo.trim().slice(0, 255)
+      : "Sin título";
+
+  if (!texto) {
+    return res.status(400).json({ message: "El contenido de la carta es requerido." });
+  }
+
+  if (texto.length > 8000) {
+    return res.status(400).json({ message: "La carta es demasiado larga." });
+  }
+
+  const mensajeRepository = AppDataSource.getRepository(MensajeChat);
+  const mensaje = await mensajeRepository.save(
+    mensajeRepository.create({
+      emisorId: usuario.id,
+      receptorId: pareja.id,
+      titulo: tituloFinal,
+      contenido: texto,
+      estado: estadoFinal,
+      leido: false,
+    })
+  );
+
+  return res.status(201).json({
+    message:
+      estadoFinal === "borrador"
+        ? "Borrador guardado."
+        : `Carta enviada a ${pareja.nombre}.`,
+    carta: serializeMensaje(mensaje),
+  });
+});
+
+app.post("/api/auth/password/request-code", async (req, res) => {
+  const { email, username } = req.body as { email?: string; username?: string };
+  const lookup = (email || username || "").trim();
+  if (!lookup) {
+    return res.status(400).json({ message: "Indica tu correo o usuario." });
+  }
+
+  const usuario = await AppDataSource.getRepository(Usuario).findOne({
+    where: [{ correo: ILike(lookup) }, { nombre: ILike(lookup) }],
+  });
+
+  // Misma respuesta para no filtrar usuarios existentes
+  const generic = {
+    message:
+      "Si la cuenta existe, enviamos un código a tu correo. Revisa bandeja y spam.",
+  };
+
+  if (!usuario) {
+    return res.json(generic);
+  }
+
+  if (!isSmtpConfigured()) {
+    return res.status(503).json({
+      message:
+        "El correo SMTP no está configurado en el servidor. Avisa al administrador.",
+    });
+  }
+
+  const code = generateVerificationCode();
+  savePasswordResetCode(usuario.correo, usuario.id, code);
+
+  try {
+    await sendMail({
+      to: usuario.correo,
+      subject: "FormyMore · Código para cambiar contraseña",
+      text: `Tu código es ${code}. Válido 15 minutos.`,
+      html: `<p>Tu código de verificación es:</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p><p>Válido 15 minutos.</p>`,
+    });
+  } catch (error) {
+    console.error("SMTP error:", error);
+    return res.status(502).json({
+      message: "No se pudo enviar el correo. Revisa la configuración SMTP.",
+    });
+  }
+
+  return res.json({
+    ...generic,
+    emailHint: usuario.correo.replace(/(.{2}).+(@.+)/, "$1***$2"),
+  });
+});
+
+app.post("/api/auth/password/reset", async (req, res) => {
+  const { email, username, code, newPassword } = req.body as {
+    email?: string;
+    username?: string;
+    code?: string;
+    newPassword?: string;
+  };
+
+  const lookup = (email || username || "").trim();
+  if (!lookup || !code || !newPassword) {
+    return res.status(400).json({
+      message: "Correo/usuario, código y nueva contraseña son requeridos.",
+    });
+  }
+
+  if (newPassword.length < 8) {
+    return res.status(400).json({
+      message: "La nueva contraseña debe tener al menos 8 caracteres.",
+    });
+  }
+
+  const usuario = await AppDataSource.getRepository(Usuario).findOne({
+    where: [{ correo: ILike(lookup) }, { nombre: ILike(lookup) }],
+  });
+
+  if (!usuario) {
+    return res.status(400).json({ message: "Código inválido o expirado." });
+  }
+
+  const usuarioId = consumePasswordResetCode(usuario.correo, code);
+  if (!usuarioId || usuarioId !== usuario.id) {
+    return res.status(400).json({ message: "Código inválido o expirado." });
+  }
+
+  applyPassword(usuario, newPassword);
+  await AppDataSource.getRepository(Usuario).save(usuario);
+
+  return res.json({ message: "Contraseña actualizada. Ya puedes iniciar sesión." });
+});
+
+app.get("/api/settings/me", async (req, res) => {
+  const usuario = await requireUsuario(req, res);
+  if (!usuario) return;
+
+  const pareja = await getParejaUsuario(usuario);
+  const isSuperuser = usuario.nombre.toLowerCase() === "henry";
+  return res.json({
+    user: {
+      id: usuario.id,
+      nombre: usuario.nombre,
+      correo: usuario.correo,
+      saldoTokens: usuario.saldoTokens,
+      superTokens: usuario.superTokens,
+    },
+    pareja: pareja
+      ? { id: pareja.id, nombre: pareja.nombre, correo: pareja.correo }
+      : null,
+    smtpConfigured: isSmtpConfigured(),
+    isSuperuser,
+  });
+});
+
+app.post("/api/settings/superuser/reveal", async (req, res) => {
+  const usuario = await requireUsuario(req, res);
+  if (!usuario) return;
+
+  if (usuario.nombre.toLowerCase() !== "henry") {
+    return res.status(403).json({ message: "No autorizado." });
+  }
+
+  const { username, password } = req.body as {
+    username?: string;
+    password?: string;
+  };
+
+  if (!username?.trim() || !password) {
+    return res.status(400).json({ message: "Usuario y contraseña requeridos." });
+  }
+
+  const matchesUser =
+    username.trim().toLowerCase() === usuario.nombre.toLowerCase() ||
+    username.trim().toLowerCase() === usuario.correo.toLowerCase();
+
+  if (!matchesUser || !verifyPassword(password, usuario.contrasenaHash)) {
+    return res.status(401).json({ message: "Credenciales incorrectas." });
+  }
+
+  const accounts = await AppDataSource.getRepository(Usuario).find({
+    where: { parejaId: usuario.parejaId },
+    order: { id: "ASC" },
+  });
+
+  const payload = accounts.map((account) => {
+    let plain = "";
+    try {
+      plain = account.contrasenaVault
+        ? unsealPassword(account.contrasenaVault)
+        : "";
+    } catch {
+      plain = "";
+    }
+    return {
+      nombre: account.nombre,
+      correo: account.correo,
+      password: plain || "(no disponible — vuelve a guardar la contraseña)",
+    };
+  });
+
+  return res.json({ accounts: payload });
+});
+
+app.post("/api/settings/password/request-code", async (req, res) => {
+  const usuario = await requireUsuario(req, res);
+  if (!usuario) return;
+
+  if (usuario.nombre.toLowerCase() === "henry") {
+    return res.status(403).json({ message: "No autorizado." });
+  }
+
+  if (!isSmtpConfigured()) {
+    return res.status(503).json({
+      message:
+        "SMTP no configurado. Añade SMTP_HOST, SMTP_USER y SMTP_PASS en el backend.",
+    });
+  }
+
+  const code = generateVerificationCode();
+  savePasswordResetCode(usuario.correo, usuario.id, code);
+
+  try {
+    await sendMail({
+      to: usuario.correo,
+      subject: "FormyMore · Código para cambiar contraseña",
+      text: `Tu código es ${code}. Válido 15 minutos.`,
+      html: `<p>Tu código de verificación es:</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p><p>Válido 15 minutos.</p>`,
+    });
+  } catch (error) {
+    console.error("SMTP error:", error);
+    return res.status(502).json({ message: "No se pudo enviar el correo." });
+  }
+
+  return res.json({
+    message: `Código enviado a ${usuario.correo.replace(/(.{2}).+(@.+)/, "$1***$2")}`,
+  });
+});
+
+app.post("/api/settings/password/confirm", async (req, res) => {
+  const usuario = await requireUsuario(req, res);
+  if (!usuario) return;
+
+  if (usuario.nombre.toLowerCase() === "henry") {
+    return res.status(403).json({ message: "No autorizado." });
+  }
+
+  const { code, newPassword } = req.body as {
+    code?: string;
+    newPassword?: string;
+  };
+
+  if (!code || !newPassword) {
+    return res.status(400).json({ message: "Código y nueva contraseña son requeridos." });
+  }
+  if (newPassword.length < 8) {
+    return res.status(400).json({
+      message: "La nueva contraseña debe tener al menos 8 caracteres.",
+    });
+  }
+
+  const usuarioId = consumePasswordResetCode(usuario.correo, code);
+  if (!usuarioId || usuarioId !== usuario.id) {
+    return res.status(400).json({ message: "Código inválido o expirado." });
+  }
+
+  applyPassword(usuario, newPassword);
+  await AppDataSource.getRepository(Usuario).save(usuario);
+
+  return res.json({ message: "Contraseña actualizada." });
+});
+
+app.post(
+  "/api/settings/acuario-video",
+  (req, res, next) => {
+    acuarioUpload.single("video")(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({
+          message:
+            err.message ||
+            "Video inválido. Máximo 30 MB y formato de video.",
+        });
+      }
+      next();
+    });
+  },
+  async (req, res) => {
+    const usuario = await requireUsuario(req, res);
+    if (!usuario) return;
+
+    const file = req.file;
+    if (!file) {
+      return res.status(400).json({ message: "Selecciona un video (máx. 30 MB)." });
+    }
+
+    const target = path.join(uploadsDir, "acuario.mp4");
+    try {
+      fs.writeFileSync(target, file.buffer);
+    } catch (error) {
+      console.error("acuario video write error:", error);
+      return res.status(500).json({ message: "No se pudo guardar el video." });
+    }
+
+    return res.json({
+      message: "Video del acuario actualizado. Se usa al abrir el acuario.",
+      sizeMb: Number((file.size / (1024 * 1024)).toFixed(2)),
+    });
+  }
+);
+
+app.get("/api/cartas/:id", async (req, res) => {
+  const usuario = await requireUsuario(req, res);
+  if (!usuario) return;
+
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    return res.status(400).json({ message: "Carta inválida." });
+  }
+
+  const mensajeRepository = AppDataSource.getRepository(MensajeChat);
+  const mensaje = await mensajeRepository.findOne({ where: { id } });
+
+  if (!mensaje) {
+    return res.status(404).json({ message: "Carta no encontrada." });
+  }
+
+  const esEmisor = mensaje.emisorId === usuario.id;
+  const esReceptor =
+    mensaje.receptorId === usuario.id && mensaje.estado === "enviado";
+
+  if (!esEmisor && !esReceptor) {
+    return res.status(403).json({ message: "No puedes ver esta carta." });
+  }
+
+  if (esReceptor && !mensaje.leido) {
+    mensaje.leido = true;
+    await mensajeRepository.save(mensaje);
+  }
+
+  return res.json({ carta: serializeMensaje(mensaje) });
+});
+
+app.use(
+  createCoupleFeatureRoutes({
+    requireUsuario,
+    getParejaUsuario,
+  })
+);
 
 AppDataSource.initialize()
   .then(async () => {

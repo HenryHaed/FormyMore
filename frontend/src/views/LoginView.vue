@@ -4,14 +4,25 @@ import { useRouter } from "vue-router";
 import bedroomImg from "../assets/bedroomvin.png";
 
 const router = useRouter();
+const mode = ref<"login" | "forgot">("login");
 const username = ref("");
 const password = ref("");
+const showPassword = ref(false);
 const remember = ref(false);
 const isLoading = ref(false);
 const errorMessage = ref("");
-const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3001";
+const successMessage = ref("");
+
+const resetEmail = ref("");
+const resetCode = ref("");
+const newPassword = ref("");
+const confirmPassword = ref("");
+const codeSent = ref(false);
+
+const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3005";
 
 async function onLogin() {
+  if (isLoading.value) return;
   errorMessage.value = "";
   isLoading.value = true;
 
@@ -43,6 +54,83 @@ async function onLogin() {
     isLoading.value = false;
   }
 }
+
+async function requestResetCode() {
+  if (isLoading.value) return;
+  errorMessage.value = "";
+  successMessage.value = "";
+  isLoading.value = true;
+  try {
+    const response = await fetch(`${apiUrl}/api/auth/password/request-code`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: resetEmail.value, username: resetEmail.value }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      errorMessage.value = data.message || "No se pudo enviar el código.";
+      return;
+    }
+    codeSent.value = true;
+    successMessage.value = data.message;
+  } catch {
+    errorMessage.value = "No se pudo conectar con el servidor.";
+  } finally {
+    isLoading.value = false;
+  }
+}
+
+async function confirmReset() {
+  if (isLoading.value) return;
+  errorMessage.value = "";
+  successMessage.value = "";
+  if (newPassword.value !== confirmPassword.value) {
+    errorMessage.value = "Las contraseñas no coinciden.";
+    return;
+  }
+  isLoading.value = true;
+  try {
+    const response = await fetch(`${apiUrl}/api/auth/password/reset`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: resetEmail.value,
+        username: resetEmail.value,
+        code: resetCode.value,
+        newPassword: newPassword.value,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      errorMessage.value = data.message || "No se pudo cambiar la contraseña.";
+      return;
+    }
+    successMessage.value = data.message;
+    mode.value = "login";
+    codeSent.value = false;
+    resetCode.value = "";
+    newPassword.value = "";
+    confirmPassword.value = "";
+  } catch {
+    errorMessage.value = "No se pudo conectar con el servidor.";
+  } finally {
+    isLoading.value = false;
+  }
+}
+
+function openForgot() {
+  mode.value = "forgot";
+  errorMessage.value = "";
+  successMessage.value = "";
+  resetEmail.value = username.value;
+}
+
+function backToLogin() {
+  mode.value = "login";
+  errorMessage.value = "";
+  successMessage.value = "";
+  codeSent.value = false;
+}
 </script>
 
 <template>
@@ -68,7 +156,7 @@ async function onLogin() {
             PIXEL_DASH
           </h1>
           <p class="font-body-lg text-body-lg text-on-surface-variant">
-            INICIAR CONEXIÓN
+            {{ mode === "login" ? "INICIAR CONEXIÓN" : "RECUPERAR CÓDIGO" }}
           </p>
         </div>
 
@@ -77,112 +165,169 @@ async function onLogin() {
             class="absolute top-0 left-0 w-full h-2 bg-secondary border-b-2 border-primary"
           ></div>
 
-          <form class="space-y-unit-4 mt-unit-4" @submit.prevent="onLogin">
+          <!-- LOGIN -->
+          <form
+            v-if="mode === 'login'"
+            class="space-y-unit-4 mt-unit-4"
+            @submit.prevent="onLogin"
+          >
             <p
               v-if="errorMessage"
-              class="border-2 border-tertiary bg-tertiary-container px-3 py-2 font-label-sm text-label-sm uppercase text-on-tertiary-container"
+              role="alert"
+              class="border-2 border-tertiary bg-tertiary-container px-3 py-2 font-label-sm uppercase text-on-tertiary-container"
             >
               {{ errorMessage }}
+            </p>
+            <p
+              v-if="successMessage"
+              class="border-2 border-secondary bg-secondary-container px-3 py-2 font-label-sm uppercase text-on-secondary-container"
+            >
+              {{ successMessage }}
             </p>
 
             <div class="space-y-unit-2">
               <label
-                class="font-label-md text-label-md text-secondary block uppercase"
+                class="font-label-md text-secondary block uppercase"
                 for="username"
                 >ID DE JUGADOR</label
               >
-              <div class="relative">
-                <span
-                  class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant"
-                  >person</span
-                >
-                <input
-                  id="username"
-                  v-model="username"
-                  class="w-full retro-input text-on-surface pl-10 pr-4 py-2 font-label-md text-label-md"
-                  placeholder="Ingresa tu usuario"
-                  type="text"
-                  autocomplete="username"
-                />
-              </div>
+              <input
+                id="username"
+                v-model="username"
+                class="w-full retro-input pl-4 pr-4 py-2 font-label-md"
+                placeholder="Andrea o Henry"
+                type="text"
+                autocomplete="username"
+                required
+              />
             </div>
 
             <div class="space-y-unit-2">
               <label
-                class="font-label-md text-label-md text-secondary block uppercase"
+                class="font-label-md text-secondary block uppercase"
                 for="password"
                 >CÓDIGO SECRETO</label
               >
               <div class="relative">
-                <span
-                  class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant"
-                  >lock</span
-                >
                 <input
                   id="password"
                   v-model="password"
-                  class="w-full retro-input text-on-surface pl-10 pr-4 py-2 font-label-md text-label-md"
-                  placeholder="Ingresa tu contraseña"
-                  type="password"
+                  class="w-full retro-input pl-4 pr-12 py-2 font-label-md"
+                  placeholder="Contraseña"
+                  :type="showPassword ? 'text' : 'password'"
                   autocomplete="current-password"
+                  required
                 />
+                <button
+                  type="button"
+                  class="absolute right-1 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center text-secondary"
+                  @click="showPassword = !showPassword"
+                >
+                  <span class="material-symbols-outlined">
+                    {{ showPassword ? "visibility_off" : "visibility" }}
+                  </span>
+                </button>
               </div>
             </div>
 
             <div class="flex items-center justify-between pt-unit-2">
-              <div class="flex items-center gap-2 cursor-pointer group">
-                <div
-                  class="relative flex items-center justify-center w-5 h-5 border-2 border-secondary bg-background group-hover:border-tertiary transition-colors"
-                >
-                  <input
-                    id="remember"
-                    v-model="remember"
-                    class="absolute inset-0 opacity-0 cursor-pointer peer"
-                    type="checkbox"
-                  />
-                  <div class="w-3 h-3 bg-primary hidden peer-checked:block"></div>
-                </div>
-                <label
-                  class="font-label-sm text-label-sm text-on-surface cursor-pointer select-none"
-                  for="remember"
-                  >RECORDARME</label
-                >
-              </div>
-              <a
-                class="font-label-sm text-label-sm text-tertiary hover:text-primary transition-colors underline decoration-2 underline-offset-4"
-                href="#"
-                >OLVIDASTE EL CÓDIGO?</a
+              <label class="flex items-center gap-2 font-label-sm uppercase">
+                <input v-model="remember" type="checkbox" class="accent-[#ffb780]" />
+                Recordarme
+              </label>
+              <button
+                type="button"
+                class="font-label-sm uppercase text-tertiary underline"
+                @click="openForgot"
               >
+                ¿Olvidaste la contraseña?
+              </button>
             </div>
 
             <button
-              class="w-full bg-primary text-on-primary border-2 border-on-surface font-label-md text-label-md py-3 uppercase tracking-widest pixel-shadow pixel-btn-active mt-unit-4 transition-all"
+              class="w-full bg-primary text-on-primary border-2 border-on-surface font-label-md py-3 uppercase pixel-shadow pixel-btn-active mt-unit-4"
               type="submit"
               :disabled="isLoading"
             >
               {{ isLoading ? "ENTRANDO..." : "ENTRAR [START]" }}
             </button>
           </form>
+
+          <!-- FORGOT -->
+          <div v-else class="space-y-unit-4 mt-unit-4">
+            <p
+              v-if="errorMessage"
+              class="border-2 border-tertiary bg-tertiary-container px-3 py-2 font-label-sm uppercase text-on-tertiary-container"
+            >
+              {{ errorMessage }}
+            </p>
+            <p
+              v-if="successMessage"
+              class="border-2 border-secondary bg-secondary-container px-3 py-2 font-label-sm uppercase text-on-secondary-container"
+            >
+              {{ successMessage }}
+            </p>
+
+            <p class="font-label-sm text-on-surface-variant">
+              Escribe tu usuario o Gmail. Te enviamos un código de 6 dígitos.
+            </p>
+            <input
+              v-model="resetEmail"
+              class="w-full retro-input px-3 py-2"
+              placeholder="Andrea / Henry / correo"
+            />
+            <button
+              type="button"
+              class="w-full bg-secondary px-4 py-3 font-label-md uppercase text-on-secondary disabled:opacity-50"
+              :disabled="isLoading"
+              @click="requestResetCode"
+            >
+              Enviar código
+            </button>
+
+            <template v-if="codeSent">
+              <input
+                v-model="resetCode"
+                class="w-full retro-input px-3 py-2"
+                placeholder="Código"
+                maxlength="6"
+              />
+              <input
+                v-model="newPassword"
+                type="password"
+                class="w-full retro-input px-3 py-2"
+                placeholder="Nueva contraseña"
+              />
+              <input
+                v-model="confirmPassword"
+                type="password"
+                class="w-full retro-input px-3 py-2"
+                placeholder="Confirmar"
+              />
+              <button
+                type="button"
+                class="w-full bg-primary px-4 py-3 font-label-md uppercase text-on-primary disabled:opacity-50"
+                :disabled="isLoading"
+                @click="confirmReset"
+              >
+                Cambiar contraseña
+              </button>
+            </template>
+
+            <button
+              type="button"
+              class="w-full font-label-sm uppercase text-outline underline"
+              @click="backToLogin"
+            >
+              ← Volver al login
+            </button>
+          </div>
         </div>
 
-        <div
-          class="text-center font-label-sm text-label-sm text-on-surface-variant space-y-2 mt-unit-8"
-        >
-          <p>
-            JUGADOR NUEVO?
-            <a
-              class="text-secondary hover:text-primary transition-colors underline decoration-2 underline-offset-4"
-              href="#"
-              >REGÍSTRATE AQUÍ</a
-            >
-          </p>
-          <p>
-            <router-link
-              to="/"
-              class="text-outline hover:text-on-surface transition-colors"
-              >← VOLVER A LA ZONA</router-link
-            >
-          </p>
+        <div class="text-center font-label-sm text-on-surface-variant">
+          <router-link to="/" class="text-outline hover:text-on-surface">
+            ← VOLVER A LA ZONA
+          </router-link>
         </div>
       </div>
     </div>

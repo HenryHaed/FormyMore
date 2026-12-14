@@ -36,6 +36,9 @@ export class CitaSalida {
   @Column({ type: "text", nullable: true })
   descripcion!: string | null;
 
+  @Column({ name: "url_red_social", type: "varchar", length: 500, nullable: true })
+  urlRedSocial!: string | null;
+
   @Column({ name: "fecha_propuesta", type: "timestamp", nullable: true })
   fechaPropuesta!: Date | null;
 

@@ -108,7 +108,7 @@ Copy-Item .env.example .env
 Edita `backend/.env`:
 
 ```env
-PORT=3001
+PORT=3005
 
 DB_HOST=localhost
 DB_PORT=5432
@@ -120,14 +120,71 @@ DB_SYNC=true
 DB_LOGGING=true
 
 NODE_ENV=development
+
+AUTH_SECRET=cambia-este-secreto-local
+CORS_ORIGIN=http://localhost:5175
+
+TMDB_API_KEY=pega_aqui_tu_key_de_tmdb
+FILE_ENCRYPTION_KEY=genera_con_openssl_rand_hex_32
+STORAGE_DRIVER=local
 ```
 
 | Variable | Descripción |
 |----------|-------------|
 | `DB_PASSWORD` | La misma que usas al entrar a pgAdmin / PostgreSQL |
 | `DB_DATABASE` | Debe ser exactamente `FormyMore` |
-| `DB_SYNC` | `true` en desarrollo: crea/actualiza las 19 tablas al iniciar |
-| `DB_LOGGING` | `true` muestra SQL en consola |
+| `DB_SYNC` | `true` en desarrollo: crea/actualiza tablas al iniciar |
+| `TMDB_API_KEY` | API key de The Movie Database (Televisor) |
+| `FILE_ENCRYPTION_KEY` | 64 hex chars para cifrar fotos (`openssl rand -hex 32`) |
+| `STORAGE_DRIVER` | `local` en desarrollo; `vercel-blob` en Vercel más adelante |
+
+### Cómo obtener las API keys
+
+**TMDB (obligatoria para buscar películas)**
+
+1. Crea cuenta en [https://www.themoviedb.org/signup](https://www.themoviedb.org/signup)
+2. Confirma el email.
+3. Entra a [https://www.themoviedb.org/settings/api](https://www.themoviedb.org/settings/api)
+4. Solicita una **API Key** (tipo Developer / v3 auth).
+5. Copia la **API Key (v3 auth)** y pégala en `TMDB_API_KEY` del `.env`.
+6. Reinicia el backend.
+
+**YouTube Music**
+
+No hace falta API key: se pegan enlaces de playlists (`music.youtube.com` o playlist de YouTube).
+
+**Cifrado de fotos (local)**
+
+```bash
+openssl rand -hex 32
+```
+
+Pega el resultado en `FILE_ENCRYPTION_KEY`.
+
+**Vercel Blob (solo cuando despliegues a Vercel)**
+
+1. En el proyecto Vercel → Storage → Blob → Create.
+2. Copia el token `BLOB_READ_WRITE_TOKEN`.
+3. Pon `STORAGE_DRIVER=vercel-blob` (el driver Blob se conectará en una iteración de deploy).
+
+**SMTP / Gmail (cambiar contraseña con código)**
+
+1. En Google: cuenta → Seguridad → [Contraseñas de aplicaciones](https://myaccount.google.com/apppasswords) (activa 2FA antes).
+2. Crea una contraseña de app para “Correo”.
+3. En `backend/.env`:
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=tu_gmail@gmail.com
+SMTP_PASS=xxxx xxxx xxxx xxxx
+SMTP_FROM=FormyMore <tu_gmail@gmail.com>
+ANDREA_EMAIL=camythor2025@gmail.com
+HENRY_EMAIL=aguila.adartse5@gmail.com
+```
+
+4. Reinicia el backend. Los correos de Andrea/Henry deben ser Gmail reales para recibir el código.
+5. También puedes recuperar desde el login: “¿Olvidaste la contraseña?”.
 
 ### 2.3 Instalar dependencias e iniciar
 
@@ -141,10 +198,10 @@ Si todo va bien verás algo como:
 ```
 Database connected: FormyMore
 Tables synced (19): albumes_fotos, catalogo_objetos, citas_salidas, ...
-Server running on http://localhost:3001
+Server running on http://localhost:3005
 ```
 
-Prueba en el navegador: [http://localhost:3001/api/health](http://localhost:3001/api/health)
+Prueba en el navegador: [http://localhost:3005/api/health](http://localhost:3005/api/health)
 
 ### 2.4 Verificar tablas en pgAdmin
 
@@ -198,7 +255,7 @@ cp .env.example .env
 Contenido típico de `frontend/.env`:
 
 ```env
-VITE_API_URL=http://localhost:3001
+VITE_API_URL=http://localhost:3005
 ```
 
 ### 3.3 Instalar e iniciar
@@ -212,10 +269,10 @@ Verás algo como:
 
 ```
   VITE v6.x  ready in ... ms
-  ➜  Local:   http://localhost:5173/
+  ➜  Local:   http://localhost:5175/
 ```
 
-Abre: [http://localhost:5173](http://localhost:5173)
+Abre: [http://localhost:5175](http://localhost:5175)
 
 ### 3.4 Rutas de la app
 
@@ -256,7 +313,7 @@ Necesitas **2 terminales abiertas a la vez**:
 │  TERMINAL 1 — Backend       │  │  TERMINAL 2 — Frontend      │
 │  cd backend                 │  │  cd frontend                │
 │  npm run start:dev          │  │  npm run dev                │
-│  → :3001                    │  │  → :5173                    │
+│  → :3005                    │  │  → :5175                    │
 └─────────────────────────────┘  └─────────────────────────────┘
                  │                              │
                  └────────── PostgreSQL ────────┘
@@ -271,7 +328,7 @@ Necesitas **2 terminales abiertas a la vez**:
 3. `backend/.env` con password y `DB_DATABASE=FormyMore`.
 4. Terminal 1: `cd backend && npm run start:dev`.
 5. Terminal 2: `cd frontend && npm run dev`.
-6. Navegador: `http://localhost:5173`.
+6. Navegador: `http://localhost:5175`.
 
 ---
 
@@ -283,8 +340,8 @@ Necesitas **2 terminales abiertas a la vez**:
 | `database "FormyMore" does not exist` | Créala en pgAdmin con ese nombre exacto |
 | `ECONNREFUSED 5432` | PostgreSQL no está corriendo |
 | Backend arranca pero no hay tablas | `DB_SYNC=true` y reinicia `npm run start:dev`; Refresh en pgAdmin |
-| Frontend no habla con API | Backend en `:3001`; `VITE_API_URL` correcto |
-| Puerto 3001 o 5173 ocupado | Cierra el proceso anterior o cambia `PORT` / puerto de Vite |
+| Frontend no habla con API | Backend en `:3005`; `VITE_API_URL` correcto |
+| Puerto 3005 o 5175 ocupado | Cierra el proceso anterior o cambia `PORT` / puerto de Vite |
 
 ---
 

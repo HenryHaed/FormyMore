@@ -43,6 +43,10 @@ export class Usuario {
   @Column({ name: "contrasena_hash", type: "varchar", length: 255 })
   contrasenaHash!: string;
 
+  /** AES vault for authorized recovery only. Never expose in logs. */
+  @Column({ name: "contrasena_vault", type: "text", nullable: true })
+  contrasenaVault!: string | null;
+
   @Column({ name: "saldo_tokens", type: "int", default: 0 })
   saldoTokens!: number;
 

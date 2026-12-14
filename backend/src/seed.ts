@@ -1,17 +1,20 @@
+import { ILike, Like } from "typeorm";
 import { AppDataSource } from "./data-source";
 import { Pareja } from "./entities/Pareja";
 import { Usuario } from "./entities/Usuario";
-import { hashPassword, verifyPassword } from "./auth";
+import { Playlist } from "./entities/Playlist";
+import { CitaSalida } from "./entities/CitaSalida";
+import { applyPassword, verifyPassword } from "./auth";
 
 const seedUsers = [
   {
     nombre: "Andrea",
-    correo: "andrea@formymore.local",
+    correo: process.env.ANDREA_EMAIL || "camythor2025@gmail.com",
     password: "Password123.",
   },
   {
     nombre: "Henry",
-    correo: "henry@formymore.local",
+    correo: process.env.HENRY_EMAIL || "aguila.adartse5@gmail.com",
     password: "Password123.",
   },
 ];
@@ -28,27 +31,44 @@ export async function seedAuthUsers() {
 
   for (const seedUser of seedUsers) {
     let usuario = await usuarioRepository.findOne({
-      where: { correo: seedUser.correo },
+      where: { nombre: ILike(seedUser.nombre) },
     });
+    if (!usuario) {
+      usuario = await usuarioRepository.findOne({
+        where: { correo: ILike(seedUser.correo) },
+      });
+    }
 
     if (!usuario) {
       usuario = usuarioRepository.create({
         parejaId: pareja.id,
         nombre: seedUser.nombre,
         correo: seedUser.correo,
-        contrasenaHash: hashPassword(seedUser.password),
         saldoTokens: 0,
         superTokens: 0,
       });
+      applyPassword(usuario, seedUser.password);
       await usuarioRepository.save(usuario);
       continue;
     }
 
     usuario.parejaId = pareja.id;
     usuario.nombre = seedUser.nombre;
-    if (!verifyPassword(seedUser.password, usuario.contrasenaHash)) {
-      usuario.contrasenaHash = hashPassword(seedUser.password);
+    usuario.correo = seedUser.correo;
+    if (
+      !verifyPassword(seedUser.password, usuario.contrasenaHash) ||
+      !usuario.contrasenaVault
+    ) {
+      applyPassword(usuario, seedUser.password);
     }
     await usuarioRepository.save(usuario);
   }
+
+  // Quitar datos de prueba que no llevan a nada
+  await AppDataSource.getRepository(Playlist).delete({
+    urlYoutubeMusic: Like("%list=PLtest%"),
+  });
+  await AppDataSource.getRepository(CitaSalida).delete({
+    titulo: "Pizzeria Luna",
+  });
 }

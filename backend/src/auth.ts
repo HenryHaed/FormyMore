@@ -1,5 +1,7 @@
 import crypto from "crypto";
 import { Request } from "express";
+import { encryptBuffer, decryptBuffer } from "./crypto/files";
+import type { Usuario } from "./entities/Usuario";
 
 const PASSWORD_ALGORITHM = "pbkdf2_sha256";
 const PASSWORD_ITERATIONS = 310000;
@@ -49,6 +51,20 @@ export function hashPassword(password: string) {
     .toString("hex");
 
   return `${PASSWORD_ALGORITHM}$${PASSWORD_ITERATIONS}$${salt}$${hash}`;
+}
+
+/** Reversible seal for vault-only recovery (never log plaintext). */
+export function sealPassword(password: string) {
+  return encryptBuffer(Buffer.from(password, "utf8")).toString("base64");
+}
+
+export function unsealPassword(sealed: string) {
+  return decryptBuffer(Buffer.from(sealed, "base64")).toString("utf8");
+}
+
+export function applyPassword(usuario: Usuario, password: string) {
+  usuario.contrasenaHash = hashPassword(password);
+  usuario.contrasenaVault = sealPassword(password);
 }
 
 export function verifyPassword(password: string, storedHash: string) {
